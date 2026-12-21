@@ -1,0 +1,1572 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Свободный эфир — Интерактивная раскадровка</title>
+<style>
+*{box-sizing:border-box}
+:root{
+ color-scheme:dark;--page:#08111e;--canvas:#0d1b2c;--glint:#172e47;--ui:#101f31;--raised:#192c43;--panel:#13283e;--head:#1c3753;--line:#2a4059;--edge:#41607d;--grid:#314b66;--ink:#f1f7ff;--muted:#a0b7cf;--sub:#bdd1e8;
+ --blue:#639ffa;--royal:#205fbe;--aqua:#40e0c3;--sea:#00877e;--noise:#ff9268;--warn:#8f2b32;--on:#061f27;--shade:#030911;--screen:#071d2c;--tube:#62ffda;--select:#173b45;--paper:#1a304a;--shock:#205fbe;
+ font-family:"Segoe UI",Arial,sans-serif;--mono:Consolas,"Liberation Mono",monospace
+}
+:root[data-theme=light]{
+ color-scheme:light;--page:#e8eff7;--canvas:#f8fbff;--glint:#edf5ff;--ui:#fff;--raised:#edf4fc;--panel:#fff;--head:#e7f1ff;--line:#cfdeed;--edge:#91abc8;--grid:#c2d4e5;--ink:#162f4b;--muted:#516b86;--sub:#365475;
+ --blue:#205fbe;--aqua:#00877e;--noise:#b54321;--on:#fff;--shade:#839aba;--select:#dbf4f1;--paper:#fff;--shock:#bcd8ff
+}
+body{margin:0;color:var(--ink);background:var(--page);min-height:100vh}
+button,select{border:0;font:inherit;color:inherit;background:none;cursor:pointer;padding:0}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background .16s,color .16s}
+button:hover{background:var(--raised);color:var(--aqua)}
+button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--aqua);outline-offset:3px}
+button:active{transform:translateY(1px)}
+button svg,header svg,.controls svg{flex:none}
+button:disabled{opacity:.35;cursor:default}
+[hidden]{display:none!important}
+.app{width:min(1750px,96.2vw,calc((100dvh - 305px)*1.778 + 360px));min-width:min(96vw,1100px);margin:0 auto 20px}
+header,.brand,.tools,.theme,.controls,.bar,.sceneHead,.detailHead,.bottom,.readout,.adjust{display:flex;align-items:center}
+header{height:88px;justify-content:space-between}
+.brand{font-size:21px;font-weight:650;letter-spacing:-.6px;gap:12px}
+.brand .emblem{color:var(--aqua);width:40px;height:40px}
+.brand small{margin-left:7px;padding-left:19px;border-left:1px solid var(--line);font-size:14px;font-weight:400;letter-spacing:0;color:var(--muted)}
+.tools{gap:20px}
+.theme{border-radius:11px;background:var(--ui);border:1px solid var(--line);padding:3px;gap:2px}
+.theme button{font-size:14px;padding:8px 13px;border-radius:8px;color:var(--muted);font-weight:550}
+.theme button[aria-pressed=true]{color:var(--ink);background:var(--line);}
+[data-theme=light] .theme button[aria-pressed=true]{background:var(--raised)}
+#all{background:var(--aqua);border-radius:10px;font-size:14px;padding:12px 18px;font-weight:650;color:var(--on)}
+#all:hover,.play:hover{filter:brightness(1.09)}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(285px,22.3vw,354px);gap:20px;align-items:start}
+#player,aside{border-radius:18px;border:1px solid var(--line);overflow:hidden;background:var(--ui)}
+#player{position:relative;}
+#frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--canvas)}
+#stage{width:1280px;height:720px;transform-origin:top left;position:absolute;inset:0;overflow:hidden}
+#film{width:100%;height:100%;display:block;touch-action:manipulation;user-select:none}
+#film text{text-rendering:geometricPrecision}
+#film [data-go],#film [data-client],#film [data-act],#film [data-node],#film [data-replay],#film [data-tune]{cursor:pointer}
+#film .hot:hover .outline,#film .hot:focus-visible .outline{stroke:var(--aqua);stroke-width:3}
+#film .hot:hover .more{fill:var(--aqua)}
+#film .hot:focus{outline:none}#film [data-tune^=set]{touch-action:none}
+#transport{padding:10px 21px 14px;position:relative;border-top:1px solid var(--line);background:var(--ui)}
+.bar{height:24px;position:relative}
+.track,#marks,#progress{position:absolute;height:5px;border-radius:8px;inset:auto 0;background:var(--line)}
+#marks{background:none;pointer-events:none}
+#marks i{position:absolute;top:-2px;height:9px;width:2px;background:var(--ui)}
+#progress{width:0;background:var(--aqua)}
+#playhead{position:absolute;right:0;top:50%;width:13px;height:13px;border-radius:50%;background:var(--aqua);transform:translate(50%,-50%);}
+#seek{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.bar:focus-within .track{outline:1px solid var(--blue);outline-offset:6px}
+#tip{position:absolute;bottom:29px;transform:translateX(-50%);font:13px var(--mono);background:var(--ink);color:var(--page);border-radius:6px;padding:6px 9px;white-space:nowrap;pointer-events:none}
+.controls{margin-top:5px;gap:8px;height:46px}
+.controls button{width:38px;height:38px;border-radius:9px;color:var(--sub)}
+.controls button:hover,.controls button[aria-pressed=true]{color:var(--aqua);background:var(--raised)}
+.controls .play{width:43px;height:43px;border-radius:50%;background:var(--aqua);color:var(--on)}
+.controls .play:hover{color:var(--on);background:var(--aqua)}
+.controls time{font:15px var(--mono);color:var(--muted);margin:0 10px;white-space:nowrap}
+.controls time b{color:var(--ink);font-weight:500}
+.spacer{flex:1}
+#speed{font-weight:600;font-size:14px;background:var(--raised);padding:7px 10px;border-radius:8px;outline-offset:1px}
+#player:fullscreen{border:none;border-radius:0;width:100vw;height:100dvh;display:flex;flex-direction:column;justify-content:center;align-items:center;background:var(--page)}
+#player:fullscreen #frame{width:min(100vw,calc((100dvh - 100px)*16/9))}
+#player:fullscreen #transport{width:100%;position:absolute;bottom:0}
+#player:fullscreen #frame{margin-bottom:93px}
+aside{display:flex;flex-direction:column;align-self:stretch;min-height:0;position:relative}
+.sideBody{position:absolute;inset:0;display:flex;flex-direction:column;padding:0 9px 9px}
+.sceneHead{padding:0 11px;height:58px;flex-shrink:0;justify-content:space-between}
+.sceneHead h2{font-size:17px;font-weight:620;letter-spacing:-.3px;margin:0}
+.count{font:13px var(--mono);color:var(--muted)}
+#scenes{flex:1;display:grid;gap:3px;grid-template-rows:repeat(8,1fr);overflow:auto;scrollbar-width:thin}
+.chapter{display:flex;justify-content:start;padding:7px 9px;gap:13px;width:100%;text-align:left;border:1px solid transparent;border-radius:11px;position:relative;white-space:normal}
+.chapter[aria-current=true],.shot[aria-current=true]{border-color:color-mix(in srgb,var(--aqua) 45%,transparent);background:var(--select)}
+.chapter[aria-current=true] strong,.shot[aria-current=true],.shot[aria-current=true] time{color:var(--aqua)}
+.thumb{width:30%;max-width:96px;aspect-ratio:1.55;border-radius:7px;background:var(--canvas);border:1px solid var(--line);overflow:hidden;display:block;flex-shrink:0}
+.thumb svg{width:100%;height:100%}
+.chapter .info{display:flex;flex-direction:column;gap:6px}
+.chapter strong{font-weight:600;letter-spacing:-.15px;font-size:clamp(14px,1vw,16px);line-height:1.22}
+.chapter small{font:12px var(--mono);color:var(--muted)}
+.episodes{margin-top:21px}
+.episodes h2{font-size:15px;font-weight:600;margin:0 0 12px;display:flex;gap:12px;align-items:center}
+.episodes h2 span{color:var(--muted);font:13px var(--mono)}
+#shots{display:flex;gap:9px;flex-wrap:wrap}
+.shot{font-size:14px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;color:var(--sub);background:var(--ui)}
+.shot time{color:var(--muted);font:13px var(--mono)}
+#panel{position:absolute;inset:59px 78px;background:var(--panel);border:2px solid var(--edge);border-radius:24px;overflow:hidden;transform-origin:center}
+.detailHead{height:76px;background:var(--head);border-bottom:1px solid var(--line);padding:0 32px;gap:16px;font-size:23px;font-weight:550}
+.detailHead span{color:var(--muted)}
+.detailHead button{border-radius:9px;padding:8px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:45px;padding:28px 34px 0}
+.cols section{min-width:0}
+.cols .kicker{color:var(--aqua);letter-spacing:2px;font:600 16px var(--mono);margin:0 0 9px}
+.cols h3{font-size:27px;font-weight:620;letter-spacing:-.5px;margin:0 0 19px}
+#facts,#adjustments{height:148px}
+.fact{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:19px;height:36px;border-bottom:1px solid var(--line)}
+.fact b{font-weight:550;color:var(--ink)}
+#kind{width:100%;padding:12px;font-size:19px;background:var(--canvas);border:1px solid var(--line);border-radius:9px}
+.adjust{justify-content:space-between;margin:16px 0 3px;font-size:19px;color:var(--sub)}
+#number{font:600 23px var(--mono);color:var(--noise)}
+#level{width:100%;accent-color:var(--noise);height:34px;margin:0;cursor:pointer}
+.readout{font-size:18px;font-weight:550;margin:13px 0 10px;justify-content:space-between}
+.readout button{border-radius:7px;background:var(--raised);width:38px;height:30px}
+.scope{display:block;width:100%;height:96px;background:var(--canvas);border-radius:10px;border:1px solid var(--line)}
+.bottom{position:absolute;inset:auto 0 0;justify-content:space-between;border-top:1px solid var(--line);padding:16px 33px;font-size:18px;color:var(--sub)}
+.bottom button{font-size:19px;font-weight:600;border-radius:10px;padding:13px 24px;color:#fff;background:var(--royal);}
+.bottom button:active,.bottom button.pressed{transform:translateY(3px)}
+@media(max-height:810px) and (min-width:1001px){header{height:69px}.app{width:min(96vw,calc((100dvh - 270px)*1.778 + 326px))}.thumb{width:26%}.sceneHead{height:46px}.chapter{padding:4px 8px}.episodes{margin-top:15px}.episodes h2{margin-bottom:8px}#transport{padding:6px 16px 10px}}
+@media(max-width:1100px){.brand small{display:none}.app{width:96vw;min-width:0}main{grid-template-columns:minmax(0,1fr) 259px;gap:12px}.chapter{padding:4px 6px;gap:10px}.thumb{width:26%}.chapter small{font-size:11px}.sceneHead{height:46px}}
+@media(max-width:970px){.app{width:95vw}main{display:flex;flex-direction:column;gap:16px}article{width:100%}aside{width:100%}.sideBody{position:static}#scenes{grid-template-columns:repeat(4,1fr);grid-template-rows:auto;gap:6px}.chapter{flex-direction:column;align-items:stretch;padding:7px;gap:7px}.thumb{width:100%;max-width:none;aspect-ratio:2.2}.chapter .info{padding:0 3px 3px}.episodes{margin-top:14px}header{height:70px}}
+@media(max-width:660px){header{height:62px}.brand{font-size:16px;gap:6px}.brand .emblem{width:26px;height:26px}.tools{gap:6px}.theme button{font-size:0;gap:0;padding:6px}#all{padding:9px;font-size:12px;gap:4px}.controls{height:35px;gap:3px;margin:0}.controls button{width:30px;height:30px}.controls button svg{width:17px}.controls .play{width:34px;height:34px}.controls time{margin:0 4px;font-size:12px}#transport{padding:3px 9px 9px}#speed{font-size:12px;padding:6px 2px}.shot{font-size:12px;padding:8px 9px;gap:6px}.shot time{font-size:11px}#scenes{grid-template-columns:repeat(2,1fr)}#shots{gap:5px}.episodes h2{font-size:14px;margin-bottom:8px}#player,aside{border-radius:12px}}
+@media(max-width:405px){#all svg,#loop{display:none}.brand{font-size:14px}#all{font-size:11px}.controls time{font-size:11px}}
+#film [data-wire],#film [data-net],#film [data-group],#film [data-desk],#film [data-work]{cursor:pointer}
+#film .hot:hover .route{stroke:var(--aqua);stroke-width:4}
+#film .hot:focus-visible .badge,#film .hot:hover .badge{stroke:var(--aqua);fill:var(--select)}
+#film .hot:hover .nodeface,#film .hot:focus-visible .nodeface{stroke:var(--aqua);stroke-width:2.5}
+#film.connecting{touch-action:none;cursor:crosshair}
+#film.connecting [data-node],#film.connecting [data-client]{cursor:crosshair}
+#stage:has(#linkUI:not([hidden])) #drawing{opacity:var(--underlay,.13);pointer-events:none}#linkUI{position:absolute;inset:36px 68px;color:var(--ink);border:1.75px solid var(--edge);background:var(--panel);border-radius:21px;overflow:hidden;font-size:20px;transform-origin:center}
+#linkUI header{height:74px;padding:0 29px;background:var(--head);border-bottom:1px solid var(--line);display:flex;justify-content:start;gap:15px}
+#linkUI header span{color:var(--muted);font-size:21px;font-weight:500;letter-spacing:0}
+#linkUI header b{font-size:24px;font-weight:620;letter-spacing:0}
+#linkUI button{border-radius:8px;font-size:19px;padding:10px 17px;color:var(--sub);border:1px solid var(--edge)}
+#linkUI button:hover{color:var(--aqua);border-color:var(--aqua)}
+#linkUI .parts{display:grid;grid-template-columns:452px 1fr;height:490px;padding:24px 32px 0;gap:36px}
+#linkUI h3{font-size:25px;font-weight:620;margin:0 0 17px}
+#linkUI .hint{font:600 16px var(--mono);letter-spacing:1.4px;color:var(--aqua);margin:0 0 9px}
+#linkUI label{display:block;color:var(--sub);font-size:18px}
+#linkUI input:not([type=range]),#linkUI select{height:46px;background:var(--canvas);padding:8px 12px;color:var(--ink);border:1px solid var(--edge);border-radius:9px;font:500 19px "Segoe UI",sans-serif;width:100%;margin-top:7px;min-width:0}
+#linkUI input[type=range]{width:100%;height:28px;accent-color:var(--noise);margin:6px 0 9px;cursor:pointer}
+#linkUI .dual{display:grid;grid-template-columns:1fr 1fr;gap:17px}
+#linkUI .carrier{display:flex;align-items:center;gap:12px}
+#linkUI .carrier label{flex:1}
+#linkUI .carrier strong{font-size:26px;font-weight:500;color:var(--blue);margin-top:26px}
+#linkUI .info{font-size:17px;color:var(--muted);margin:11px 0 23px;min-height:23px}
+#linkUI .right{border-left:1px solid var(--line);padding-left:34px}
+#linkUI .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#linkUI #listenPath{padding:7px 12px;font-size:17px}
+#linkUI .freqbar{display:flex;gap:8px;margin:12px 0 17px}
+#linkUI .freqbar button{flex:1;font-family:var(--mono)}
+#linkUI button[aria-pressed=true]{color:var(--aqua);border-color:var(--aqua);background:var(--select)}
+#linkUI output{font:600 21px var(--mono);color:var(--noise)}
+#linkUI #chGraph{height:105px;margin-top:12px}
+#linkUI #listenState{font-size:18px;color:var(--sub)}
+#linkUI footer{height:80px;padding:0 32px;border-top:1px solid var(--line);display:flex;align-items:center;gap:15px}
+#linkUI #chApply{background:var(--royal);border-color:var(--royal);color:white;font-weight:600;min-width:220px}
+#linkUI #chRemove{color:var(--noise);border-color:transparent;padding-left:0}
+#linkUI #chAdvice{font-size:17px;color:var(--muted)}
+#linkUI #chClose{border:none;padding:10px}
+#linkUI .prop{border-top:1px solid var(--line);margin-top:23px;padding-top:20px}
+#linkUI #chPlan{font-size:16px;color:var(--muted)}
+#linkUI .fader{margin-top:19px}
+#linkUI #chRoute{display:block;width:100%;height:53px;margin:4px 0 17px}
+#linkUI .routeLabel{font-size:17px;color:var(--muted);line-height:1.45}
+#film [data-net="select"]{cursor:pointer}
+</style></head>
+<body>
+<div class="app">
+<header>
+ <div class="brand"><svg class="emblem" viewBox="0 0 42 42" stroke="currentColor" fill="none" stroke-width="3.6" stroke-linecap="round"><path d="M3 19v4M9 14v14M15 5v32M21 11v20M27 8v26M33 15v12M39 19v4"/></svg>Свободный эфир<small>Интерактивная раскадровка</small></div>
+ <div class="tools"><div class="theme" aria-label="Тема"><button id="night" aria-pressed="true" aria-label="Тёмная тема">Тёмная</button><button id="day" aria-pressed="false" aria-label="Светлая тема">Светлая</button></div><button id="all">С начала</button></div>
+</header>
+<main>
+<article>
+<div id="player">
+<div id="frame"><div id="stage">
+<svg id="film" xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" aria-label="Кадр из сценария">
+<defs>
+
+ <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1.25" fill="var(--grid)"/></pattern>
+
+</defs>
+<rect width="1280" height="720" fill="var(--canvas)"/>
+<rect id="paperGrid" width="1344" x="-32" height="720" fill="url(#grid)" opacity=".72"/>
+<g id="drawing"></g>
+</svg>
+<div id="linkUI" role="dialog" aria-modal="true" aria-labelledby="chTitle" hidden>
+<header><span id="chCrumb"></span><span> / </span><b id="chTitle">Радиоканал</b><div class="spacer"></div><button id="chClose" aria-label="Закрыть без изменений" title="Закрыть без изменений (Esc)">✕</button></header>
+<div class="parts"><section>
+<div class="hint">НАПРАВЛЕНИЕ СВЯЗИ</div>
+<svg id="chRoute" viewBox="0 0 452 53"></svg>
+<div class="carrier">
+<label>Частота передачи<select id="txFreq"></select></label><strong>→</strong>
+<label>Частота приёма<select id="rxFreq"></select></label>
+</div>
+<div class="info" id="chMatch"></div>
+<div class="prop"><h3>Трасса</h3>
+<div class="dual">
+<label>Среда распространения<select id="medium"><option>Суша</option><option>Город</option><option>Лес</option><option>Вода</option><option>Смешанная</option></select></label>
+<label>Расстояние, км<input id="km" type="number" step="any" min="0.1" max="40000" required></label></div>
+<p class="routeLabel" id="chGuide"></p>
+</div></section>
+<section class="right">
+<div class="row"><div class="hint">УСЛОВИЯ КАНАЛА</div><span id="chPlan"></span></div>
+<div class="freqbar" id="freqbar"></div>
+<div class="dual">
+<label>Состояние<select id="chState"><option>Устойчивый</option><option>Замирания</option><option>Прерывания</option><option>Нет связи</option></select></label>
+<label>Помеха<select id="chKind"><option>Без помех</option><option>Индустриальная</option><option>Плавающая</option><option>Смешанная</option></select></label>
+</div>
+<div class="row fader"><label for="chLevel">Уровень помехи</label><output id="chValue"></output></div>
+<input type="range" min="0" max="100" step="1" id="chLevel">
+<div class="row"><strong id="listenState"></strong><button id="listenPath">Прослушать</button></div>
+<svg viewBox="0 0 490 96" class="scope" id="chGraph"></svg>
+</section></div>
+<footer><button id="chRemove">Удалить связь</button><span id="chAdvice" role="status"></span><div class="spacer"></div><button id="chCancel">Отмена</button><button id="chApply">Применить</button></footer>
+</div>
+<div id="panel" role="dialog" aria-labelledby="nodeName" hidden>
+ <div class="detailHead"><span>Инструктор</span> / <span>Группа 01</span> / <b id="nodeName"></b><div class="spacer"></div><button id="close" title="К группе без изменений (Esc)" aria-label="К группе без изменений"></button></div>
+ <div class="cols"><section><div class="kicker">ОБЪЕКТ СВЯЗИ</div><h3 id="place"></h3><div id="facts"></div><div class="readout"><span id="refName"></span><button id="listenRef" title="Прослушать образец" aria-label="Прослушать образец"></button></div><svg class="scope" id="refChart" viewBox="0 0 490 96"></svg></section>
+ <section><div class="kicker">УСЛОВИЯ ПРИЁМА</div><h3>Настройка помехи</h3>
+ <div id="adjustments"><select id="kind" aria-label="Вид помехи"><option>Без помех</option><option>Индустриальная</option><option>Плавающая</option><option>Индустриальная + плавающая</option></select>
+ <label class="adjust" for="level">Условный уровень <output id="number"></output></label><input id="level" aria-label="Условный уровень помехи" type="range" min="0" max="100"></div>
+ <div class="readout"><span id="testName"></span><button id="listenTest" title="Прослушать сигнал" aria-label="Прослушать сигнал"></button></div><svg class="scope" id="testChart" viewBox="0 0 490 96"></svg></section></div>
+ <div class="bottom"><span id="note"></span><button id="apply">Применить и вернуться</button></div>
+</div>
+</div></div>
+<div id="transport">
+ <div class="bar"><div class="track"></div><div id="progress"><div id="playhead"></div></div><div id="marks"></div><input id="seek" type="range" min="0" max="300" step="0.05" value="0" aria-label="Позиция в ролике"><span id="tip" hidden></span></div>
+ <div class="controls"><button id="prev" title="Предыдущий эпизод" aria-label="Предыдущий эпизод"></button><button id="play" class="play" title="Воспроизвести (пробел)" aria-label="Воспроизвести"></button><button id="next" title="Следующий эпизод" aria-label="Следующий эпизод"></button>
+ <time><b id="clock">00:00</b> / 05:00</time><div class="spacer"></div>
+ <button id="loop" aria-pressed="false" title="Повторять эпизод" aria-label="Повторять эпизод"></button>
+ <button id="sound" aria-pressed="false" title="Включить звук" aria-label="Включить звук"></button>
+ <select id="speed" title="Скорость воспроизведения" aria-label="Скорость воспроизведения"><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option><option value="4">4×</option></select>
+ <button id="full" title="Во весь экран (F)" aria-label="Во весь экран"></button></div>
+</div></div>
+<section class="episodes"><h2 id="chapterName"></h2><div id="shots"></div></section>
+</article>
+<aside><div class="sideBody"><div class="sceneHead"><h2>Сцены</h2><span class="count">28 эпизодов</span></div><nav id="scenes" aria-label="Сцены ролика"></nav></div></aside>
+</main></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const icons={
+ night:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z',day:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+ play:'M6 4Q6 2 8 3L21 11Q22.5 12 21 13L8 21Q6 22 6 20Z',pause:'M5 4h5v16H5zM14 4h5v16h-5z',
+ prev:'M5 5v14M19 5L9 12l10 7Z',next:'M19 5v14M5 5l10 7-10 7Z',full:'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5',shrink:'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
+ mute:'M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5',sound:'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14',
+ loop:'M21 11V9a3 3 0 0 0-3-3H4m4-4L4 6l4 4M3 13v2a3 3 0 0 0 3 3h14m-4-4 4 4-4 4',
+ close:'M6 6l12 12M6 18 18 6',all:'M5 4v16M10 5l11 7-11 7z'};
+function ico(key,size=21){return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="'+(['play','pause'].includes(key)?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(['play','pause'].includes(key)?0:1.8)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[key]+'"/></svg>'}
+for(let id of ['night','day','all','prev','next','play','loop','full','close'])$(id).insertAdjacentHTML('afterbegin',ico(id,['night','day','all'].includes(id)?17:22));
+for(let id of ['listenRef','listenTest'])$(id).innerHTML=ico('sound',20);
+const chapters=['Заставка','Рабочее место','Связь через хост','Инструктор','Внутри группы','Настройка приёма','Внутри ноды','Четыре группы'];
+const cuts=[
+ [0,0,'Заставка'],[10,1,'Общий план'],[18,1,'Ключ'],[28,1,'ДКМ'],[37,1,'Аппаратура'],[47,1,'Журнал'],[59,1,'Задание'],
+ [70,2,'Два клиента'],[78,2,'Хост'],[86,2,'Телеграф'],[94,2,'Голос'],[102,2,'Через хост'],
+ [110,3,'Пульт инструктора'],[119,3,'Новая группа'],
+ [130,4,'Пять клиентов'],[141,4,'С ключа'],[151,4,'С ДКМ'],[162,4,'Сравнение'],
+ [175,5,'Клиент 05'],[183,5,'Параметры'],[193,5,'Помеха'],[203,5,'Применение'],[211,5,'Проверка'],
+ [220,6,'Циркулярный обмен'],[240,6,'Создание связи'],[260,6,'Посредник'],[280,7,'Четыре группы'],[292,7,'Заставка']
+];
+const first=chapters.map((_,c)=>cuts.find(s=>s[1]===c)[0]).concat(300);
+const pad=n=>String(n).padStart(2,'0'), tm=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t%60)), at=t=>cuts.findLastIndex(a=>a[0]<=t);
+let stopAt=0,time=107.25,playing=false,loop=false,sound=false,frameTime=0,shot=-1,chapter=-1,speed=1;
+let editing=null,saved={},activePanel=false;
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>(x=clamp(x),x*x*(3-2*x)),step=(t,a,b)=>ease((t-a)/(b-a)),lerp=(a,b,f)=>a+(b-a)*f;
+const rep=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+const ink='var(--ink)',muted='var(--muted)',sub='var(--sub)',blue='var(--blue)',teal='var(--aqua)',noise='var(--noise)',edge='var(--edge)',line='var(--line)',panel='var(--panel)',head='var(--head)',bg='var(--canvas)',shade='var(--shade)';
+const rect=(x,y,w,h,r=0,c=panel,b='none',s=1,a='')=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'" stroke="'+b+'" stroke-width="'+s+'" '+a+'/>';
+const path=(d,c=ink,w=2,f='none',a='')=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" fill="'+f+'" stroke-linecap="round" stroke-linejoin="round" '+a+'/>';
+const circ=(x,y,r,c=ink,b='none',s=1,a='')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="'+b+'" stroke-width="'+s+'" '+a+'/>';
+const txt=(x,y,str,size=22,c=ink,weight=500,anchor='start',misc='')=>'<text x="'+x+'" y="'+y+'" fill="'+c+'" font-weight="'+weight+'" font-size="'+size+'" text-anchor="'+anchor+'" '+misc+'>'+str+'</text>';
+const mid=(x,y,str,size,c,w,m)=>txt(x,y,str,size,c,w,'middle',m);
+const mono=(x,y,str,size=16,c=muted,a='start',spacing=1.1)=>txt(x,y,str,size,c,600,a,'style="font-family:var(--mono)" letter-spacing="'+spacing+'"');
+const grp=(body,tf='',o=1,attr='')=>o<=0?'':'<g transform="'+tf+'" opacity="'+clamp(o)+'" '+attr+'>'+body+'</g>';
+const pos=(x,y,body,s=1,o=1,attr='')=>grp(body,'translate('+x+' '+y+') scale('+s+')',o,attr);
+const fade=(body,o)=>grp(body,'',o);
+const hot=(body,key,id,name)=>grp(body,'',1,'class="hot" role="button" tabindex="0" aria-label="'+name+'" data-'+key+'="'+id+'"');
+const dotdash=(x,y,s=1,c=teal,n=4)=>pos(x,y,[[0,0],[15,39],[65,65],[80,104]].map(([a,b],i)=>fade(a===b?circ(a,0,4,c):path('M'+a+' 0H'+b,c,8),n>i?1:.15)).join(''),s);
+const ant=(x,y,s=1,c=blue)=>pos(x,y,path('M0 1V15M-7 15H7M-6 14 0 2 6 14M-6-8Q-13-1-6 6M6-8Q13-1 6 6M-10-12Q-21-1-10 10M10-12Q21-1 10 10',c,2.4)+circ(0,-1,3,c),s);
+const tag=(x,y,w,label,c=teal)=>rect(x,y,w,31,7,c,'none',0,'opacity=".13"')+mono(x+w/2,y+21,label,17,c,'middle');
+const caption=(str,y=668,c=ink)=>mid(640,y,str,25,c,560);
+const cursor=(x,y,k=1)=>pos(x,y,path('M0 0 7 33 14 23 22 35 28 31 20 19 32 17Z',bg,2.3,ink),k,1,'pointer-events="none"');
+const title=(name,subline='',extra='')=>txt(52,68,name,34,ink,650)+(subline?txt(53,102,subline,21,muted,450):'')+(extra||mono(1043,64,'АА',20,teal)+dotdash(1101,58,1.17));
+const pulseUnits=[[0,1],[2,5],[8,9],[10,13]];
+function keyOn(t){return pulseUnits.some(([a,b])=>t>=a&&t<b)}
+function trace(w,h,amount=0,kind=3,progress=1,phase=0,channelShape){
+ let d='',n=amount/100,N=amount?Math.ceil(w):180;
+ for(let i=0;i<=N*clamp(progress);i++){
+ let x=i/N,y=(keyOn(x*15-1)?.29:.71)*h;
+ if(channelShape){let strength=quality(channelShape,x);y=.71*h+(y-.71*h)*strength;if(channelShape.off||channelShape.s===3)n=0}
+ if(kind&1)y+=n*h*(.13*Math.sin(i*2.83+phase)+.12*Math.cos(i*1.72-phase)+.069*Math.cos(i*.91+phase));
+ if(kind&2)y+=n*h*.123*Math.sin(26*x+x*x*15+phase*.18);
+ d+=(i?'L':'M')+(x*w).toFixed(1)+' '+clamp(y,1,h-1).toFixed(1)}
+ return d
+}
+function wave(x,y,w,h,n=0,k=3,f=1,s=2.3,c='',phase=0,q){
+ return pos(x,y,path(trace(w,h,n,k,f,phase,q),c||(q?.off||q?.s===3?muted:n||q?.s?noise:teal),s))
+}
+function graph(n,k,q){return rep(13,i=>path('M'+i*41+' 0v96',line,1))+rep(5,i=>path('M0 '+i*24+'h490',line,1))+wave(10,4,470,88,n,k,1,2.1,'',0,q)}
+// Distances along the path encode one dot, three units for a dash and a three-unit letter gap.
+function stream(d,travel=0,draw=1,opts={}){
+ let a='pathLength="1000" ',c=opts.color||blue,w=opts.w||3.2;
+ if(draw<=0)return '';
+ let base=path(d,c,w,'none',a+'class="route" '+'stroke-dasharray="'+(1000*draw)+' 1001"');
+ if(draw>=1&&!opts.noArrow)base+=path(d,c,.01,'none','marker-end="url(#arrow)"');
+ const spacing=opts.space||29,half=(opts.thick||8)/2;
+ let layer='';
+ for(let [u,v] of pulseUnits){
+ let tail=travel-spacing*v,lead=travel-spacing*u;
+ if(tail>=1000||lead<=0)continue;
+ let x=clamp(tail,0,1000),len=Math.max(.1,Math.min(lead,1000)-x);
+ let attr=a+'stroke-dasharray="'+len+' 1100" stroke-dashoffset="-'+x+'"';
+ layer+=path(d,opts.pulse||teal,half*4,'none',attr+' opacity=".15"')+path(d,opts.pulse||teal,half*2,'none',attr)
+ }
+ return base+fade(layer,opts.strength??1)
+}
+function dash(d,q=1){return path(d,edge,2.5,'none','stroke-dasharray="7 9" opacity="'+q+'"')}
+$('film').querySelector('defs').insertAdjacentHTML('beforeend','<marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="16" refX="15" refY="8" orient="auto" viewBox="0 0 17 16">'+path('M0 1 16 8 0 15 3 8Z',blue,1,blue)+'</marker>');
+// Flat front elevations share the same symbols at all zoom levels.
+function dial(x,y,r,angle=-35,c=teal){
+ let marks=rep(11,i=>grp(path('M0 '+(-r-6)+'v'+(i%5?2.5:5),muted,1.35),'rotate('+(i*26-130)+')'));
+ return pos(x,y,marks+circ(0,0,r,bg,sub,2)+grp(path('M0 -3V'+(-r+3),c,3.8),'rotate('+angle+')')+circ(0,0,2.4,c))
+}
+const bolt=(x,y)=>circ(x,y,3,'none',edge,1.3)+path('M'+(x-1.6)+' '+(y+1.6)+'l3.2-3.2',edge,1);
+function keyUnit(down=false,small=false){
+ const c=down?teal:sub,w=small?5:2.6;
+ const lever=rect(-139,-25,248,14,4,head,c,w)+rect(72,-52,23,26,3,panel,c,w)+
+ path('M60-68H140Q148-68 148-60V-52H52V-60Q52-68 60-68Z',c,w,down?teal:head)+
+ rect(77,-10,14,12,2,c)+rect(-121,-35,12,9,1,blue);
+ let spring='M35 37';
+ let len=down?48:55;
+ for(let j=1;j<=9;j++)spring+='L'+(35+(j%2?7:-7))+' '+(37-len*j/10);
+ spring+='L35 '+(37-len);
+ return rect(-158,36,316,24,5,head,sub,w)+
+ rect(-130,-3,31,39,3,head,sub,w)+rect(-137,-9,45,9,2,sub)+
+ rect(68,16,32,20,2,head,sub,w)+rect(77,2,14,14,2,c)+
+ path(spring,blue,w*.9)+grp(lever,'rotate('+(down?0:-7)+' -22 -18)')+
+ path('M-51 35-41-20a19 19 0 0 1 38 0L7 35Z',sub,w,panel)+circ(-22,-18,8,bg,teal,w)+
+ (small?'':bolt(-145,48)+bolt(145,48)+path('M-122 48H115',edge,1.6))+
+ (down?circ(84,2,5,teal)+circ(84,2,11,'none',teal,1.6):'')
+}
+function dkm(letters=2,down=false,small=false,speedAngle=-45){
+ let p=rect(-206,-100,412,200,12,head,sub,small?5:2.3);
+ if(small)return p+rep(3,i=>circ(-157+i*52,-57,13,panel,sub,4))+rep(4,i=>circ(56+i*32,-57,7,i<letters?teal:edge))+
+ rep(4,j=>rep(12,i=>rect(-183+i*31+(j%2)*4,-21+j*27,22,17,3,j===2&&i===3&&down?teal:sub)));
+ for(let x of [-194,194])for(let y of [-88,88])p+=bolt(x,y);
+ p+=['СКОРОСТЬ','ГРОМКОСТЬ','ТОН'].map((m,i)=>dial(-155+74*i,-63,14,[speedAngle,42,10][i])+mono(-155+74*i,-33,m,10.3,sub,'middle',.2)).join('');
+ p+=path('M34-84v52',edge,1.2)+mono(103,-73,'ЗАПОЛНЕНИЕ БЗУ',10,muted,'middle',.6)+
+ rep(3,i=>circ(71+i*32,-56,5,i<letters?teal:bg,edge,1)+mono(71+i*32,-38,i+1,9,sub,'middle'))+
+ rect(158,-81,23,46,3,panel,edge,1.4)+rect(163,-76,13,15,2,teal)+mono(169,-43,'ВКЛ',8,sub,'middle',0);
+ const rows=['№ 1 2 3 4 5 6 7 8 9 0 = ?','Й Ц У К Е Н Г Ш Щ З Х Ъ .','Ф Ы В А П Р О Л Д Ж Э –','Я Ч С М И Т Ь Б Ю БТ / СК'];
+ rows.forEach((row,j)=>{
+  let keys=row.split(' ');
+  keys.forEach((label,i)=>{
+   let x=(i-(keys.length-1)/2)*28+(j%2?3:-3),y=-9+j*26,isA=label==='А',active=down&&isA;
+   p+=rect(x-12,y-11,24,22,3,active?teal:isA?'var(--select)':bg,isA?teal:edge,isA?1.8:1)+
+   mono(x,y+4.4,label,label.length===2?10:13.6,active?'var(--on)':isA?teal:ink,'middle',0)
+  })
+ });
+ return p
+}
+function rf(block=0,small=false){
+ let p=rect(-166,-86,332,172,10,head,sub,small?4.7:2.5);
+ if(small)return p+rect(-140,-58,172,50,5,bg,edge,3)+wave(-128,-55,147,44,0,0,1,5,teal)+
+ rep(6,i=>path('M'+(-133+i*16)+' 18v40',muted,5))+circ(101,14,44,panel,sub,6)+path('M101 12l18-25',teal,6)+circ(100,-53,7,teal);
+ for(let x of [-154,154])for(let y of [-74,74])p+=bolt(x,y);
+ p+=rect(-135,-62,176,54,4,bg,edge,1.5)+mono(-122,-28,block?'7 100.00':'3 500.00',22,teal,'start',.3)+mono(13,-18,'кГц',10,muted,'middle')+
+ rep(11,i=>path('M'+(-132+i*16)+' 0v'+(i%5?4:8),muted,1.6))+
+ rep(3,i=>circ(77+i*27,-51,4,i===block?teal:edge))+
+ dial(99,20,32,block?55:-48)+dial(-9,41,17,10)+
+ (block?rep(3,i=>rect(-134+i*32,25,24,31,3,i===1?teal:bg,sub,1.6)):rep(9,i=>path('M'+(-132+i*9)+' 26v28',muted,3)))+
+ mono(98,73,'ЧАСТОТА',10,sub,'middle',.8);
+ return p
+}
+function phones(on=true){
+ let c=on?teal:sub;
+ return path('M-39 4V-9a39 39 0 0 1 78 0V4M40 11v9q0 17-28 17',c,5)+rect(-45,-8,16,32,6,head,c,4)+rect(29,-8,16,32,6,head,c,4)+rect(1,33,18,8,4,c)
+}
+function teacher(x,y,s){
+ let art=circ(0,0,64,head,edge,2)+path('M-28 31Q-25 16 0 16T28 31',sub,4)+circ(0,-8,17,panel,sub,4)+pos(0,0,phones(),.91);
+ return pos(x,y,art,s)
+}
+function deviceRow(t,mode=0,live=true){
+ let a=mode===2?pos(-98,0,phones(live),.58):pos(-98,2,keyUnit(live&&keyOn(((t-86)%4-.22)*480/41),true),.23);
+ return a+pos(0,0,dkm(2,mode===1&&live,true),.198)+pos(99,0,rf(1,true),.219)
+}
+function station(x,y,s,t,{id=1,host=false,mode=0,on=true,read=1,signal=null}={}){
+ let c=host?teal:blue;
+ let node=rect(-169,-99,338,198,16,panel)+path('M-169-49V-83Q-169-99-153-99H153Q169-99 169-83V-49Z','none',0,head)+
+ ant(-141,-74,.77,c)+txt(-115,-66,'Клиент '+pad(id),23,ink,640)+
+ (host?tag(76,-89,76,'HOST'):circ(140,-74,5.6,on?teal:edge))+
+ deviceRow(t,mode,on)+path('M-147 47H147',line,1.6)+
+ (mode===2?rep(44,i=>{let h=2+Math.abs(Math.sin(i*.47+t*4)*Math.cos(i*.93-t*3))*14;return path('M'+(-143+i*6.6)+' '+(73-h)+'v'+2*h,on?teal:muted,3)}):
+ path('M-146 79h292',line,1.4)+wave(-146,55,292,35,signal?.n||0,signal?.k||0,read,2.5,signal&&damaged(signal)?noise:on?teal:muted,0,signal))+
+ rect(-169,-99,338,198,16,'none',host?teal:edge,host?2.4:1.75);
+ return pos(x,y,node,s)
+}
+function paperIcon(i){
+ if(i===2)return rect(-15,-11,30,22,3,'none',blue,2.2)+path('M-14-8 0 2 14-8',blue,2.2);
+ if(i===1)return rect(-13,-14,26,28,2,'none',blue,2.1)+path('M-6-14v28M-1-6h9M-1 0h9',blue,2);
+ return path('M-11-14H4L12-6V14H-11ZM4-14V-6H12M-6 0H6M-6 6H5',blue,2.1)
+}
+function desk(t,staticView=false){
+ let u=staticView?15:t,appear=step(u,7,10.4),load=j=>step(u,10+j*.6,11.8+j*.6);
+ let art=rect(-521,-237,1042,474,20,panel)+path('M-521-162V-217Q-521-237-501-237H501Q521-237 521-217V-162Z','none',0,head)+
+ ant(-477,-200,1.02,blue)+txt(-438,-190,'Клиент 01',29,ink,640)+
+ circ(363,-198,6,teal)+txt(382,-191,'В эфире',22,teal,600)+
+ path('M-487 140H487M-170-123V105M170-123V105',line,1.7);
+ const items=[pos(0,0,keyUnit(),.79),pos(0,-10,dkm(2),.704),pos(0,-10,rf(),.8)];
+ ['Ключ','ДКМ','Аппаратура'].forEach((label,j)=>{
+  let x=(j-1)*339;
+  let icon=items[j]+mid(0,116,label,25,ink,560)+rect(-152,-101,304,230,11,'transparent','none',0,'class="outline"');
+  art+=fade(hot(pos(x,-29,icon),'go',[24.9,35,40][j],label),load(j));
+  let name=['Документы','Журнал','Входящие'][j];
+  art+=fade(hot(pos(x,187,pos(-71,0,paperIcon(j))+txt(-38,8,name,21,sub,510)+rect(-113,-28,226,56,10,'transparent','none',0,'class="outline"')),'go',[49,56,65][j],name),load(3));
+ });
+ return fade(art+rect(-521,-237,1042,474,20,'none',edge,2),appear)
+}
+function replay(x,y,t){
+ return hot(pos(x,y,rect(-117,-23,234,46,23,panel,edge,1.3,'class="outline"')+path('M-97-2a9 9 0 1 1 2 9M-97-10v9h9',teal,2.1)+mid(17,7,'Повторить сигнал',19,ink,550)),'replay',t,'Повторить сигнал')
+}
+function relay(t){
+ let k=step(t,102,104.1),op=step(t,102.8,104.7),v=(t-104.7)*480;
+ let x1=lerp(278,640,k),y1=lerp(350,211,k),x2=lerp(1003,1044,k),y2=lerp(350,474,k);
+ let d1='M405 474H418Q450 474 450 442V370Q450 346 474 346H521Q546 346 546 321V312';
+ let d2='M734 310V321Q734 346 759 346H806Q830 346 830 370V442Q830 474 862 474H873';
+ let failed=routeInfo(4,2,0,t).off||routeInfo(4,0,1,t).off;
+ let pic=title('Передача через хост','От клиента 03 к клиенту 02');
+ let links=dash('M236 375V279Q236 211 304 211H471')+dash('M1044 375V279Q1044 211 976 211H809')+
+ wire(4,2,0,d1,350,312,v,t,{space:36,font:16})+wire(4,0,1,d2,930,312,routeInfo(4,2,0,t).off?0:v-1000,t,{space:36,font:16})+
+ mono(475,412,'03 → 01',17,blue)+mono(805,412,'01 → 02',17,blue,'end');
+ pic+=fade(links,op)+station(x1,y1,lerp(1.34,1,k),t,{host:true,on:v>=940,mode:k<.5?2:1,signal:routeInfo(4,2,0,t),read:clamp((v-972)/469)})+
+ station(x2,y2,lerp(1.34,1,k),t,{id:2,signal:routeInfo(4,0,1,t),on:!failed&&v>=1950,mode:k<.5?2:0,read:failed?0:clamp((v-1960)/469)})+
+ pos(236,474+(1-op)*130,station(0,0,1,t,{id:3,on:true,mode:1,read:clamp(v/469)}),1,op);
+ pic+=fade(mid(236,612,'Передача',21,blue,600)+mid(1044,612,failed?'Нет связи':v>=2000?'Приём':'Ожидание',21,v>=2000?teal:muted,600)+
+ mid(640,427,'АА',25,teal,650)+dotdash(582,455,1.1)+mono(640,502,bands[endpoint(4,0)],17,muted,'middle'),op);
+ if(op>.95)pic+=replay(640,569,104.4);
+ pic+=dash('M292 682h43')+txt(351,689,'Подключение',19,sub)+stream('M534 682h52')+txt(601,689,'Радиоканал',19,sub)+dotdash(779,682,.44)+txt(841,689,'Сигнал',19,sub);
+ return pic
+}
+function pair(t){
+ let h=t>=78,voice=t>=94,rev=(t>=90&&t<94)||t>=98,tx=t>=86,dt=(t-86)%4;
+ let collapse=step(t,70,73),enter=step(t,73,75.2),connect=step(t,78,80.8);
+ let name=!h?'Два рабочих места':!tx?'Подключение к хосту':voice?'Телефонная связь':'Телеграфная связь';
+ let pic=title(name,!h?'Один пост становится узлом сети':!tx?'Клиент 01 создаёт лобби':voice?'Оба клиента перешли на голосовую связь':rev?'Клиент 02 отвечает':'Клиент 01 передаёт «АА» ключом');
+ let v=(dt-.22)*480,send=clamp(v/410),receive=clamp((v-982)/410);
+ if(t<73)pic+=pos(lerp(640,278,collapse),lerp(385,350,collapse),desk(t,true),lerp(.93,.43,collapse),1-step(collapse,.58,1));
+ if(h)pic+=path('M777 267 H'+(777-272*connect),edge,2.5,'none','stroke-dasharray="7 9"')+mid(640,245,'Подключение',18,muted);
+ if(tx){
+ let d=rev?'M776 380H508':'M505 380H773';
+ pic+=wire(4,+rev,+!rev,d,640,497,voice?0:v,t,{space:41,font:17});
+ if(voice&&!routeInfo(4,+rev,+!rev,t).off)pic+=rep(24,i=>{let a=Math.abs(Math.sin(i*.61+dt*6)*Math.sin(i*.115))*32;return path('M'+(rev?744-i*9:536+i*9)+' '+(380-a)+'v'+2*a,teal,4,'none','opacity="'+(.24+.76*clamp(1.4-Math.abs(dt*.32-i/24)*3))+'"')});
+ pic+=mid(640,328,voice?(rev?'«Слышу хорошо»':'«Как слышно?»'):'АА',24,teal,600)+mono(640,448,routeInfo(4,+rev,+!rev,t).off?'НЕТ СВЯЗИ':voice?'ГОЛОС':bands[endpoint(4,+rev)],18,muted,'middle')
+ }
+ for(let j=0;j<2;j++){
+ let x=j?1003:278,isTx=j===+rev,f=tx?(isTx?send:routeInfo(4,+rev,+!rev,t).off?0:receive):1;
+ let node=station(0,0,1.34,t,{id:j+1,host:h&&!j,signal:!isTx&&tx?routeInfo(4,+rev,+!rev,t):null,mode:voice?2:0,on:tx?isTx||f>0:h,read:f})+
+ (tx?(voice?mid(0,185,isTx?'Говорит':'Слушает',20,isTx?teal:sub):dotdash(-52,180,1,teal,Math.ceil(f*4))):mid(0,184,j&&connect===1?'Подключён':!j&&h?(connect===1?'Сеть создана':'Ожидает подключения'):'Готов к работе',20,teal));
+ pic+=pos(x+(j?(1-enter)*250:0),350,node,1,j?enter:step(collapse,.58,1))
+ }
+ return pic+caption(!h?'Ключ, ДКМ и аппаратура остаются на своём посту':!tx?(connect===1?'Клиент 02 подключён к хосту':'Клиент 02 подключается к хосту'):rev?'02   →   01':'01   →   02')
+}
+const places=['Равнина','Поле','Равнина','Равнина','Промышленная зона'],devices=['Ключ','Приёмник','ДКМ','Приёмник','Приёмник'];
+const coords=[[66,103],[862,103],[66,363],[862,302],[862,501]];
+const freq=i=>bands[endpoint(0,i)],txNode=i=>i===0||i===2;
+const types=['Без помех','Индустриальная','Плавающая','Индустр. + плавающая'];
+function state(i,t){
+ if(saved[i] && t>=saved[i].from)return saved[i];
+ if(i!==4)return {k:0,n:0};
+ return {k:3,n:Math.round(65-40*step(t,193.5,199))}
+}
+function card(i,t,f=1,selected=false,pick=-1){
+ let [x,y]=coords[i],q=reception(i,t),{k,n}=q,tx=txNode(i),c=tx?blue:teal,w=352,h=178,id=pad(i+1);
+ let pic=rect(0,0,w,h,15,panel)+path('M0 49V15Q0 0 15 0H337Q352 0 352 15V49Z','none',0,head)+
+ ant(29,25,.75,c)+txt(56,33,'Клиент '+id,23,ink,630)+path('M310 33l16-16m-14 0h14v14',sub,2.1)+
+ txt(18,78,tx?'↑ Передача':'↓ Приём',20,c,620)+txt(333,78,freq(i),20,ink,600,'end')+
+ txt(18,105,devices[i]+' · '+(i<2?'А':'Б')+' · '+places[i],18,sub,450)+
+ txt(18,133,q.off||q.s?channelLabel(q):n?types[k]+' · '+n+' %':'Без помех',18,damaged(q)?noise:teal,550)+
+ path('M17 162h318',line,1)+(f<1?fade(wave(15,141,322,30,n,k,1,1.8,'',0,q),.24):'')+wave(15,141,322,30,n,k,f,2.2,'',0,q)+
+ rect(0,0,w,h,15,'transparent',selected?teal:edge,selected?2.8:1.35,'class="outline"');
+ if(f>0&&f<1)pic+=circ(275,25,6,teal)+circ(275,25,13,teal,'none',1,'opacity=".2"');
+ if(selected)pic+=rect(-5,-5,w+10,h+10,20,'none',teal,5,'opacity=".16"');
+ if(pick>=0)pic+=rect([8,170,9][pick],[5,54,82][pick],[224,171,332][pick],[39,32,31][pick],6,'none',teal,2);
+ return hot(pos(x,y-(selected?5:0),pic),'client',i,'Открыть настройки клиента '+id)
+}
+function breadcrumb(parts,end=''){
+ let x=47,out='',widths=[159,135,150];
+ parts.forEach((v,i)=>{
+ let last=i===parts.length-1,el=txt(x,56,v,26,last?ink:muted,620);
+ if(i===1&&parts.length===3)el=hot(rect(x-9,20,151,48,7,'transparent')+el,'tune','back','К группе');
+ if(i===0&&parts.length>1)el=hot(rect(x-8,20,155,48,7,'transparent')+el,'go',286,'Показать все группы');
+ out+=el;
+ if(!last){x+=widths[i];out+=path('M'+x+' 39l7 8-7 8',edge,2);x+=28}
+ });
+ return out+mono(1231,53,end,17,teal,'end')+path('M45 79H1235',line,1.3)
+}
+function splitGroup(t){
+ let topActive=t>=141&&t<151,lowActive=t>=151,check=t>=203,read=t<141;
+ let a=read?1:topActive?1:check?.58:.48,b=topActive?.39:1;
+ if(t>=175&&t<203){a=.48;b=1}
+ if(manual)a=b=1;
+ let v=topActive?(t-141.35)*310:(t-(check?211.2:151.35))*(check?500:300);
+ if(t>=203&&t<211)v=2200;
+ const travel=(x,y)=>manual?.pulse?(manual.pulse.pair&&!sameRoute(manual.pulse.pair,x,y)?1600:manual.pulse.dt*455):((x===0?topActive:lowActive)?v:1600);
+ let headLine=groupHead(0),upper=travel(0,1),bottom=travel(2,3),last=travel(2,4);
+ let top=wire(0,0,1,'M419 192H854',640,152,upper,t,{showState:true})+
+ dotdash(600,228,.8)+mid(640,267,'Ключ',19,sub,550);
+ let pick=read&&!manual?Math.min(2,Math.floor((t-130)/3)):-1;
+ top+=card(0,t,clamp(upper/422),false,pick)+card(1,t,clamp((upper-985)/422));
+ let low=wire(0,2,3,'M419 450C598 450 651 391 854 391',681,357,bottom,t,{showState:true})+
+ wire(0,2,4,'M419 454C602 454 642 590 854 590',682,629,last,t,{showState:true,below:true})+
+ mid(669,465,'ДКМ',23,ink,600)+dotdash(629,492,.8);
+ low+=card(2,t,clamp(Math.max(bottom,last)/422))+card(3,t,clamp((bottom-985)/422))+card(4,t,clamp((last-985)/422),!manual&&((t>176.1&&t<203)||(t>206&&t<210)));
+ let info=read?'Выберите клиента':topActive?'01 → 02':t>=211?'Повторная передача':'03 → 04 и 05';
+ let legend=txt(68,606,info,23,teal,600)+txt(68,640,read?'Откройте карточку, чтобы увидеть настройки':topActive?'Клиент 01 передаёт «АА» ключом':t>=211?'04 и 05 получают тот же сигнал':'Одна передача с ДКМ, два приёмника',18.5,sub,450);
+ if(t>=175&&t<211)legend=txt(68,606,'Клиент 05',23,teal,600)+txt(68,640,t<203?'Проверяем условия приёма':'Новые параметры применены',19,sub,450);
+ if(topActive||(t>=151&&t<162)||t>=211)legend+=replay(184,684,topActive?141:t>=211?211:151);
+ if(manual)legend=txt(68,597,'Карточка открывает рабочее место,',18.5,sub)+txt(68,624,'стрелка — настройки канала',18.5,sub)+repeatGroup(68,644);
+ return headLine+fade(top,a)+fade(low,b)+extraLinks(0,t,0)+legend+(!manual&&t>175&&t<179?cursor(1104+76*step(t,175,177),580-55*step(t,175,177)): '')+editBar(0)
+}
+function compare(t){
+ let pic=breadcrumb(['Инструктор','Группа 01'],'СРАВНЕНИЕ ПРИЁМА')+
+ txt(64,146,'Один сигнал, два приёмника',34,ink,630)+dotdash(1077,136,1.15);
+ for(let i=3;i<=4;i++){
+ let q=reception(i,t),{n,k}=q,c=damaged(q)?noise:teal,sel=t<169&&i===(t<165.5?3:4);
+ let row=rect(0,0,1140,184,18,panel,sel?c:edge,sel?2:1,'class="outline"')+
+ ant(42,47,.88,c)+txt(73,55,'Клиент 0'+(i+1),26,ink,620)+txt(28,99,places[i],21,sub)+txt(28,139,q.off||q.s?channelLabel(q):n?types[k]+' · '+n+' %':'Без помех',20,c,560)+
+ rect(366,21,746,142,10,bg,line)+rep(24,j=>path('M'+(380+j*31)+' 23V160',line,1))+rep(5,j=>path('M367 '+(36+28*j)+'h743',line,1))+wave(377,28,720,128,n,k,1,2.3,'',sel?t*3:0,q);
+ if(sel)row+=path('M'+(379+(t-(i===3?162:165.5))/3.5*715)+' 24v135',c,2);
+ pic+=hot(pos(70,188+219*(i-3),row),'client',i,'Параметры клиента 0'+(i+1))
+ }
+ return pic+caption('Клиент 03 передаёт «АА» на частоте '+freq(2),664)
+}
+function showPanel(i,k,n,f,t){
+ let p=$('panel'),[x,y]=coords[i];
+ if(f<=0){p.hidden=true;activePanel=false;return}
+ p.hidden=false;activePanel=true;
+ p.style.transform='translate('+((x+176-640)*(1-f))+'px,'+((y+89-360)*(1-f))+'px) scale('+(f*.69+.31)+','+(f*.705+.295)+')';
+ p.style.opacity=clamp(f*2.7);p.style.pointerEvents=f<.8?'none':'auto';
+ const ref=i===4?3:i===3?4:null,other=ref===null?{n:0,k:0}:state(ref,t);
+ $('nodeName').textContent='Клиент '+pad(i+1);
+ $('place').textContent=places[i];
+ $('facts').innerHTML=['Состояние','Аппаратура','Частота','Связь'].map((a,j)=>'<div class="fact">'+a+'<b>'+[txNode(i)?'Передача':'Приём',devices[i]+' · Блок '+(i<2?'А':'Б'),freq(i),['01 → 02','01 → 02','03 → 04 и 05','03 → 04','03 → 05'][i]][j]+'</b></div>').join('');
+ $('refName').textContent=ref===null?'Исходный сигнал «АА»':'Клиент '+pad(ref+1)+(other.n?' · '+other.n+' %':' · без помех');
+ $('refName').style.color=other.n?noise:teal;
+ $('testName').textContent='Клиент '+pad(i+1)+(n?' · с помехой':' · без помех');$('testName').style.color=n?noise:teal;
+ $('refChart').innerHTML=graph(other.n,other.k);
+ $('testChart').innerHTML=graph(n,k);
+ $('number').textContent=n+' %';$('level').disabled=!k;
+ $('level').value=n;$('kind').selectedIndex=k;
+ $('note').textContent='Настройки действуют только для клиента '+pad(i+1);
+ $('apply').classList.toggle('pressed',!editing&&t>=203&&t<203.7);
+}
+function details(t){
+ let f=editing?1:step(t,178,182.5)*(1-step(t,203.6,206.8));
+ let i=editing?editing.i:4,settings=editing||state(i,t);
+ showPanel(i,settings.k,settings.n,f,t);
+ return (t>=162&&t<175?compare(t):splitGroup(t))+fade(rect(0,0,1280,720,0,bg),f*.85)
+}
+function openClient(i){
+ pause();const {k,n}=state(i,time);editing={i,k,n};render();
+ $('panel').animate([{opacity:.3,transform:'translate('+(coords[i][0]+176-640)+'px,'+(coords[i][1]+89-360)+'px) scale(.31)'},{opacity:1,transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.8,.25,1)'});
+ $('kind').focus({preventScroll:true})
+}
+function holdPanel(){
+ if(!editing){pause();editing={i:4,...state(4,time)}}
+}
+function change(){
+ holdPanel();let k=$('kind').selectedIndex,n=k?+$('level').value:0;
+ if(k&&!editing.k)n=50;
+ editing={i:editing.i,k,n};if(preview&&preview.i===editing.i)Object.assign(preview,{k,n});render()
+}
+$('kind').oninput=change;$('level').oninput=change;
+$('level').onpointerdown=holdPanel;$('kind').onpointerdown=holdPanel;
+$('close').onclick=()=>{pause();editing=null;if(time>=175&&time<206.8)time=174;render()};
+$('apply').onclick=()=>{
+ holdPanel();let {i,k,n}=editing;
+ saved[i]={k,n,from:i===4&&time>=175?Math.min(time,203):130};editing=null;
+ if(i===4)time=203.05;
+ else time=i<2?141:151;
+ loop=false;storeSetup();start()
+};
+
+function miniClient(x,y,num,p){
+ return pos(x,y,rect(-39,-17,78,34,8,head,p?teal:edge,1.4)+ant(-19,0,.54,p?teal:blue)+mono(9,6,pad(num),18,ink,'middle'))
+}
+// The same nodes and routes are used in each overview and close-up.
+const frames=[[42,99],[776,99],[42,388],[776,388]],env=['5 клиентов','4 клиента','4 клиента','3 клиента'],jumps=[154.1,223.1,243.1,263.1];
+const layouts=[
+ [[69,27],[379,27],[69,116],[379,89],[379,146]],
+ [[69,87],[379,26],[379,87],[379,148]],
+ [[69,49],[69,127],[379,49],[379,127]],
+ [[55,87],[224,87],[393,87]]
+];
+// A connection is directional. Both ends tune independently, but the frequency belongs to the client.
+const baseRoutes=[[[0,1],[2,3],[2,4]],[[0,1],[0,2],[0,3]],[[0,2],[1,3]],[[0,1],[1,2]],[[0,1],[1,0],[2,0]]];
+const groupTitles=['Радиосеть','Циркулярный обмен','Две пары','Через посредника'];
+const bands=['3,5 МГц','7,1 МГц'],conditions=['Устойчивый','Замирания','Прерывания','Нет связи'];
+const defaults=[
+ [['Суша',12],['Лес',38],['Город',64]],
+ [['Суша',18],['Лес',42],['Город',56]],
+ [['Суша',34],['Город',23]],
+ [['Лес',24],['Суша',47]],
+ [['Суша',28],['Суша',28],['Лес',16]]
+];
+const blankBand=()=>({k:0,n:0,s:0}),keyOf=(g,a,b)=>g+':'+a+':'+b;
+const bandId=(g,j)=>g+'-'+j,client=j=>'Клиент '+pad(j+1);
+const sameRoute=(pair,a,b)=>pair[0]===a&&pair[1]===b;
+const builtIn=(g,a,b)=>baseRoutes[g].findIndex(x=>sameRoute(x,a,b));
+const workKey='radio-sketch.channels.v3';
+let routes=structuredClone(baseRoutes),profiles={},tuned={},localNodes={},inspect=null;
+let manual=null,make=null,channel=null,menu=false,drag=null,journey=0,netMessage='',flowClock=0;
+function storeSetup(){
+ try{localStorage.setItem(workKey,JSON.stringify({routes,profiles,tuned,localNodes,saved}))}catch{}
+}
+function loadSetup(){
+ try{
+  let data=JSON.parse(localStorage.getItem(workKey));
+  if(!data||data.routes.length!==5)return;
+  for(const [g,list] of data.routes.entries()){
+   if(!Array.isArray(list)||list.some(([a,b])=>![a,b].every(v=>Number.isInteger(v)&&v>=0&&v<[5,4,4,3,3][g])||a===b))return
+  }
+  if(Object.values(data.tuned).some(v=>v!==0&&v!==1))return;
+  for(const e of Object.values(data.profiles)){
+   if(!['Суша','Лес','Город','Вода','Смешанная'].includes(e.medium)||!Number.isFinite(e.km)||e.bands.length!==2||!e.bands.every(x=>[x.k,x.s].every(y=>Number.isInteger(y)&&y>=0&&y<4)&&Number.isFinite(x.n)))return;
+  }
+  routes=data.routes;profiles=data.profiles;tuned=data.tuned;localNodes=data.localNodes||{};saved=data.saved||{}
+ }catch{}
+}
+loadSetup();
+function endpoint(g,j,t=time){
+ const id=bandId(g,j);
+ if(id in tuned)return tuned[id];
+ if(g===0&&j<2)return 0;
+ if(g===2&&j===2&&t>=240&&t<250&&!manual&&!(bandId(g,0) in tuned))return 0;
+ return 1
+}
+function getLink(g,a,b){
+ let idx=builtIn(g,a,b),[medium,km]=defaults[g][idx]||['Суша',20];
+ let bands=g===2&&a===1&&b===3?[{k:3,s:2,n:60},{k:2,s:1,n:42}]:[blankBand(),blankBand()];
+ return profiles[keyOf(g,a,b)]||{medium,km,bands}
+}
+function routeInfo(g,a,b,t=time){
+ let path=getLink(g,a,b),tx=endpoint(g,a,t),rx=endpoint(g,b,t),cfg=path.bands[tx];
+ const mismatch=rx!==tx;
+ return {...cfg,tx,rx,mismatch,off:mismatch||cfg.s===3,medium:path.medium,km:path.km}
+}
+function linked(g,a,b){return routes[g].some(x=>sameRoute(x,a,b))}
+function quality(q,x){
+ if(q.off||q.s===3)return 0;
+ if(q.s===1)return .53+.47*Math.cos(12.57*x);
+ if(q.s===2)return (x>.16&&x<.31)||(x>.68&&x<.77)?0:1;
+ return 1
+}
+const damaged=q=>q.off||q.s>0||q.n>0;
+const channelColor=q=>q.off?muted:damaged(q)?noise:blue;
+const channelLabel=q=>q.mismatch?'Разные частоты':q.off?'Нет связи':q.s?conditions[q.s]:q.n?'Помеха '+q.n+' %':'Без помех';
+function mergeNoise(rx,link){
+ if(!link)return rx;
+ let n=Math.round(Math.min(100,Math.hypot(rx.n,link.n)));
+ return {...link,k:rx.k|link.k,n}
+}
+function arrived(g,j,t){
+ let chosen=manual?.i===g?manual.pulse?.pair:null;
+ let pair=chosen&&chosen[1]===j?chosen:routes[g].find(pair=>pair[1]===j);
+ if(!pair)return blankBand();
+ let q=routeInfo(g,pair[0],j,t);
+ if(chosen&&pair===chosen)return q;
+ if(g===3&&j===2&&pair[0]===1&&(!linked(3,0,1)||routeInfo(3,0,1,t).off))q.off=true;
+ return q
+}
+function reception(j,t){return mergeNoise(state(j,t),arrived(0,j,t))}
+function linePulse(d,travel,q,opts={},draw=1){
+ let shown=q.off?0:travel;
+ let alpha=quality(q,clamp((travel-120)/1000));
+ if(alpha===0)shown=0;
+ return stream(d,shown,draw,{...opts,color:channelColor(q),strength:alpha,pulse:q.n||q.s?noise:teal})
+}
+function formatDistance(q){return q.medium+' · '+String(q.km).replace('.',',')+' км'}
+function pathStamp(x,y,q,font=18,small=false){
+ let text=formatDistance(q),w=Math.ceil(text.length*font*.535)+(small?22:47),h=small?30:36;
+ return pos(x,y,rect(-w/2,-h/2,w,h,h/2,panel,damaged(q)?channelColor(q):edge,1.3,'class="badge"')+
+ mid(small?0:-11,6,text,font,q.off?muted:damaged(q)?noise:sub,555)+
+ (small?'':pos(w/2-20,0,path('M-7-4H7M-7 4H7',damaged(q)?noise:teal,1.65)+circ(-2,-4,2.4,teal)+circ(3,4,2.4,teal))))
+}
+function wire(g,a,b,d,x,y,travel,t,options={}){
+ let q=routeInfo(g,a,b,t),interactive=!options.demo&&!make;
+ let art=path(d,'transparent',23)+linePulse(d,travel,q,{space:options.space||32},options.draw??1)+
+ (options.noStamp?'':pathStamp(x,y,q,options.font||18,options.small));
+ if(options.showState&&damaged(q))art+=mid(x,y+(options.below?39:-26),channelLabel(q),16,noise,540);
+ if(options.demo)return art;
+ return interactive?hot(art,'wire',[g,a,b,x,y].join(','),client(a)+' → '+client(b)+', '+formatDistance(q)+'. Настроить канал'):art
+}
+function arrowToEditor(g,a,b,x,y,isNew=false){
+ pause();make=null;menu=false;drag=null;
+ const c=channel={g,a,b,x,y,isNew,band:endpoint(g,a),link:structuredClone(getLink(g,a,b)),tx:endpoint(g,a),rx:endpoint(g,b)};
+ render();
+ $('chTitle').textContent=(isNew?'Новая связь   ':'Радиоканал   ')+pad(a+1)+' → '+pad(b+1);
+ $('chCrumb').textContent=g===4?'Сеть хоста':'Группа '+pad(g+1);
+ $('chApply').textContent=isNew?'Создать связь':'Применить';
+ $('chRemove').hidden=isNew||builtIn(g,a,b)!==-1;
+ $('chAdvice').textContent='';
+ $('medium').value=c.link.medium;$('km').value=c.link.km;
+ $('txFreq').selectedIndex=c.tx;$('rxFreq').selectedIndex=c.rx;
+ $('chGuide').textContent=g===4?'Частоты относятся к постам этой сети. Условия задаются отдельно для каждого направления.':'Частоты меняются на самих постах. Помехи и состояние действуют только на этой стрелке и выбранной частоте.';
+ $('linkUI').hidden=false;$('linkUI').style.transform='none';$('linkUI').style.opacity=1;$('stage').style.setProperty('--underlay','.13');
+ updateProfile(true);
+ $('linkUI').animate([{transform:'translate('+(x-640)+'px,'+(y-360)+'px) scale(.15,.06)',opacity:.1},{transform:'none',opacity:1}],{duration:500,easing:'cubic-bezier(.15,.65,.25,1)'});
+ $('txFreq').focus({preventScroll:true})
+}
+function syncInputs(){
+ const c=channel;if(!c)return;
+ c.link.medium=$('medium').value;c.link.km=Number($('km').value);
+ const k=$('chKind').selectedIndex;
+ c.link.bands[c.band]={k,n:k?Number($('chLevel').value):0,s:$('chState').selectedIndex}
+}
+function updateProfile(load=false){
+ const c=channel;if(!c)return;
+ const q=c.link.bands[c.band],actual=c.link.bands[c.tx],match=c.tx===c.rx;
+ if(load){$('chKind').selectedIndex=q.k;$('chLevel').value=q.n;$('chState').selectedIndex=q.s}
+ $('chLevel').disabled=!q.k||q.s===3;$('chValue').textContent=q.n+' %';
+ $('chMatch').textContent=match?'Оба клиента на '+bands[c.tx]:'Частоты различаются. Сигнал не пройдёт.';
+ $('chMatch').style.color=match?teal:noise;
+ $('chPlan').textContent=match&&c.tx===c.band?'Рабочая частота':'Преднастройка';
+ $('chRoute').innerHTML=ant(15,26,.76,blue)+txt(40,34,client(c.a),20,ink,610)+
+ linePulse('M151 27H294',738,{...actual,off:!match||actual.s===3},{space:34,thick:6})+
+ ant(322,26,.76,teal)+txt(345,34,client(c.b),20,ink,610);
+ for(let [j,b] of [...$('freqbar').children].entries()){
+   b.setAttribute('aria-pressed',j===c.band);b.textContent=bands[j]+(damaged(c.link.bands[j])?'  ≋':'')
+ }
+ $('chGraph').innerHTML=graph(q.n,q.k,q);
+ $('listenState').textContent='«АА»  ·  '+channelLabel(q);$('listenState').style.color=damaged(q)?noise:teal;
+ $('listenPath').disabled=q.s===3;
+ if(preview?.link)Object.assign(preview,q)
+}
+function closeLink(redraw=true){
+ if(!channel)return;silence();channel=null;$('linkUI').hidden=true;if(redraw)render()
+}
+for(let id of ['txFreq','rxFreq'])$(id).innerHTML=bands.map(b=>'<option>'+b+'</option>').join('');
+$('freqbar').innerHTML=bands.map((b,i)=>'<button data-band="'+i+'">'+b+'</button>').join('');
+$('freqbar').onclick=e=>{let b=e.target.closest('button');if(!b||!channel)return;syncInputs();silence();channel.band=+b.dataset.band;updateProfile(true)};
+for(let id of ['txFreq','rxFreq','chState','chKind','chLevel','medium']){
+ $(id).oninput=()=>{
+  if(!channel)return;
+  if(id==='chKind'&&$('chKind').selectedIndex&&!+$('chLevel').value)$('chLevel').value=45;
+  syncInputs();channel.tx=$('txFreq').selectedIndex;channel.rx=$('rxFreq').selectedIndex;
+  if(id==='txFreq'||id==='rxFreq'&&channel.tx===channel.rx)channel.band=channel.tx;
+  updateProfile(id!=='chLevel')
+ }
+}
+$('chClose').onclick=$('chCancel').onclick=()=>closeLink();
+$('listenPath').onclick=()=>{
+ if(!channel)return;
+ silence();sound=true;soundUI();audioReady();
+ if(context)preview={...channel.link.bands[channel.band],link:true,start:context.currentTime}
+};
+$('chRemove').onclick=()=>{
+ let {g,a,b}=channel;routes[g]=routes[g].filter(x=>!sameRoute(x,a,b));delete profiles[keyOf(g,a,b)];
+ storeSetup();closeLink()
+};
+$('chApply').onclick=()=>{
+ if(!$('km').reportValidity())return;
+ syncInputs();
+ let {g,a,b,link,tx,rx,isNew}=channel;
+ if(isNew&&!linked(g,a,b))routes[g].push([a,b]);
+ link.km=Math.round(link.km*10)/10;
+ profiles[keyOf(g,a,b)]=link;tuned[bandId(g,a)]=tx;tuned[bandId(g,b)]=rx;
+ if(g===2){if(!source(g,a))localNodes[bandId(g,a)]=tx;if(!source(g,b))localNodes[bandId(g,b)]=rx}
+ closeLink(false);storeSetup();render();
+ if(g<4)playFlow(g,(g===1||g===3)&&builtIn(g,a,b)!==-1?null:[a,b])
+};
+const source=(i,j)=>baseRoutes[i].some(pair=>pair[0]===j);
+function nodeXY(i,j,small){
+ let [x,y]=layouts[i][j];if(small)return [x,y];
+ if(i===3)return [179+j*461,340];
+ return [x<200?262:1018,344+(y-87)*2.8]
+}
+function linkPath(i,a,b,small){
+ const [x,y]=nodeXY(i,a,small),[xx,yy]=nodeXY(i,b,small),off=small?40:i===3?134:173;
+ if(i===3)return 'M'+(x+off)+' '+y+'H'+(xx-off-4);
+ return 'M'+(x+off)+' '+y+'C'+(small?210:595)+' '+y+' '+(small?238:685)+' '+yy+' '+(xx-off-4)+' '+yy
+}
+function miniature(i,t){
+ let v=((t*(.26+i*.04))%1)*1500,relay=(t%6.6);
+ return routes[i].map(([a,b])=>{
+  let d=linkPath(i,a,b,true);
+  if(builtIn(i,a,b)===-1){
+   let [x,y]=nodeXY(i,a,true),[xx,yy]=nodeXY(i,b,true);
+   d='M'+x+' '+y+'Q'+(x===xx?x+(x<200?140:-140):(x+xx)/2)+' '+((y+yy)/2-56)+' '+xx+' '+yy;
+  }
+  let p=i===3?(relay-a*3.3)*466:(v+a*370)%1500;
+  if(i===3&&a===1&&routeInfo(3,0,1,t).off)p=0;
+  return linePulse(d,p,routeInfo(i,a,b,t),{w:2.1,thick:5,space:36})
+ }).join('')+layouts[i].map(([x,y],j)=>miniClient(x,y,j+1,i===3?j===(relay<3.3?0:1):source(i,j))).join('')
+}
+function nodeBox(g,j){
+ if(g===0)return [coords[j][0]+176,coords[j][1]+89,352,178];
+ const [x,y]=nodeXY(g,j,false);return [x,y,g===3?264:342,g===3?174:140]
+}
+function groupHead(i){
+ let p=breadcrumb(['Инструктор','Группа '+pad(i+1)]);
+ let msg=groupTitles[i];
+ return p+mid(625,53,msg,21,sub,540)+
+ hot(rect(836,20,169,46,10,panel,edge,1.3,'class="outline"')+mid(920,50,'Связи  '+routes[i].length+'   ⌄',19,sub,560),'net','list','Список связей')+
+ hot(rect(1021,20,211,46,10,'var(--select)',teal,1.4,'class="outline"')+mid(1126,50,make?'×   Отмена':'＋  Создать связь',20,teal,590),'net','add','Создать связь')
+}
+function extraGeometry(i,a,b){
+ let [x,y,w,h]=nodeBox(i,a),[xx,yy,ww,hh]=nodeBox(i,b),midY=(y+yy)/2;
+ if(i===3){
+   let dir=xx>x?1:-1,top=dir===1,dy=top?-1:1,ty=top?155:512;
+   return ['M'+x+' '+(y+dy*h/2)+'V'+(ty-dy*24)+'Q'+x+' '+ty+' '+(x+dir*24)+' '+ty+'H'+(xx-dir*24)+'Q'+xx+' '+ty+' '+xx+' '+(ty-dy*24)+'V'+(yy+dy*(hh/2+3)),(x+xx)/2,ty+(top?-22:22)]
+ }
+ let dir=x<640?1:-1;
+ if(x===xx){
+  let r=x+dir*(w/2+75);
+  return ['M'+(x+dir*w/2)+' '+(y+28)+'H'+r+'V'+(yy-28)+'H'+(xx+dir*(ww/2+4)),r+dir*87,midY+(i===1?(midY>344?-28:23):0)]
+ }
+ let from=x+dir*w/2,to=xx-dir*(ww/2+4),k=y===yy?57:42;
+ return ['M'+from+' '+(y+k)+'C640 '+(y+k)+' 640 '+(yy+k)+' '+to+' '+(yy+k),640,midY+k+21]
+}
+function extraLinks(i,t,u){
+ let p='';
+ for(let [a,b] of routes[i]){
+  if(builtIn(i,a,b)!==-1)continue;
+  const [d,x,y]=extraGeometry(i,a,b);
+  let live=manual?.pulse&&manual.pulse.pair?.join() === [a,b].join();
+  p+=fade(wire(i,a,b,d,x,y,live?manual.pulse.dt*455:((t*.3)%1)*1500,t,{small:true,font:16}),live?1:.86)
+ }
+ return p
+}
+function editBar(i,sel=-1){
+ let p='';
+ if(make){
+  let label=make.from<0?'Выберите передатчик':'Клиент '+pad(make.from+1)+'   →   выберите получателя';
+  if(netMessage)label=netMessage;
+  if(make.from>=0){
+    let [x,y,w,h]=nodeBox(i,make.from);
+    p+=rect(x-w/2-5,y-h/2-5,w+10,h+10,17,'none',teal,3,'pointer-events="none"');
+    if(drag)p+=path('M'+x+' '+y+'Q'+(x+drag.x)/2+' '+y+' '+drag.x+' '+drag.y,teal,3,'none','stroke-dasharray="8 8" pointer-events="none" marker-end="url(#arrow)"')
+  }
+  p+=grp(rect(427,84,426,41,12,'var(--select)',teal,1.4)+mid(640,111,label,18.5,teal,620),'',1,'pointer-events="none"')
+ }
+ if(menu){
+  const n=routes[i].length,cols=n>9?2:1,rows=Math.ceil(n/cols),w=cols*397;
+  p+=hot(rect(0,0,1280,720,0,bg,'none',0,'opacity=".57"'),'net','list','Закрыть список');
+  let box=rect(0,0,w+28,85+rows*49,15,panel,edge,1.4)+txt(20,37,'Связи группы '+pad(i+1),22,ink,610)+hot(mid(w,36,'×',26,muted),'net','list','Закрыть');
+  routes[i].forEach(([a,b],k)=>{
+    let y=53+k%rows*49,x=14+Math.floor(k/rows)*397,q=routeInfo(i,a,b);
+    box+=hot(pos(x,y,rect(0,0,387,43,8,bg,line,1,'class="outline"')+mono(13,28,pad(a+1)+' → '+pad(b+1),18,ink)+txt(117,28,formatDistance(q),17,sub)+txt(371,28,bands[q.tx],17,damaged(q)?noise:teal,600,'end')),'wire',[i,a,b,800,230].join(','),'Открыть связь')
+  });
+  p+=pos(1200-w,86,box)
+ }
+ return p
+}
+function pickClient(g,j,e){
+ if(make){
+   if(make.from<0){
+     make.from=j;netMessage='';
+     if(e?.pointerId!==undefined){
+       let surface=$('film');
+       surface.setPointerCapture(e.pointerId);
+       surface.onpointermove=ev=>{
+        if(!make)return;
+        let r=surface.getBoundingClientRect();drag={x:(ev.clientX-r.left)*1280/r.width,y:(ev.clientY-r.top)*720/r.height};render()
+       };
+       surface.onlostpointercapture=()=>{
+        surface.onpointermove=null;surface.onlostpointercapture=null;
+        if(!make||!drag)return;
+        const to=layouts[g].findIndex((_,l)=>{let [x,y,w,h]=nodeBox(g,l);return Math.abs(x-drag.x)<w/2&&Math.abs(y-drag.y)<h/2});
+        drag=null;if(to!==-1&&to!==j)pickClient(g,to);else render()
+       }
+     }
+     render();return
+   }
+   if(make.from===j){make.from=-1;netMessage='';render();return}
+   let a=make.from,[x,y]=nodeBox(g,a),[xx,yy]=nodeBox(g,j);
+   arrowToEditor(g,a,j,(x+xx)/2,(y+yy)/2,!linked(g,a,j));return
+ }
+ openWork(g,j)
+}
+function groupOf(t=time){
+ if(manual)return manual.i;
+ if(t<220)return 0;
+ return clamp(Math.floor((t-200)/20),1,3)
+}
+function move(duration,fn,end){
+ const start=performance.now(),id=++journey;
+ const tick=now=>{
+  if(id!==journey)return;
+  let p=clamp((now-start)/duration);fn(ease(p));render();
+  if(p<1)requestAnimationFrame(tick);else if(end)end()
+ };
+ requestAnimationFrame(tick)
+}
+function stay(i){
+ pause();++journey;
+ if(manual?.pulse)manual.pulse.live=false;
+ if(!manual||manual.i!==i)manual={i,map:1,z:0,u:i?clamp(time-200-20*i,0,19):0,j:focusNodes[i]};
+ return manual
+}
+function playFlow(i,pair=null){
+ let m=stay(i);m.z=0;m.map=1;inspect=null;menu=false;make=null;
+ if(sound)audioReady();
+ let now=performance.now(),id=journey;
+ function tick(){
+  if(id!==journey)return;
+  let dt=(performance.now()-now)/1000;
+  m.pulse={dt,pair,live:dt<(i===3&&!pair?6.55:3.35)};render();
+  if(!m.pulse.live)silence();
+  if(dt<(i===3&&!pair?6.55:3.35))requestAnimationFrame(tick)
+ }
+ tick()
+}
+function flyGroup(i,back=false){
+ if(channel)closeLink(false);
+ let initial=back?time:286;
+ go(jumps[i],false);const m=stay(i);m.map=back?1:0;m.origin=initial;render();
+ move(1040,p=>m.map=back?1-p:p,()=>{if(back)go(286,false);else playFlow(i)})
+}
+function openWork(i,j){
+ let m=stay(i);make=null;menu=false;m.j=j;m.z=0;
+ let key=configKey(i,j);
+ inspect={i,j,kind:key,value:currentValue(i,j,m.u),values:{}};
+ move(1150,v=>m.z=v)
+}
+function leaveWork(apply){
+ const i=groupOf(),m=stay(i),j=inspect?.j??focusNodes[i];
+ if(apply&&inspect){
+  let id=bandId(i,j);
+  for(let [k,v] of Object.entries({...inspect.values,[inspect.kind]:inspect.value})){
+    if(k==='freq')tuned[id]=v;
+    if(k===configKey(i,j))localNodes[id]=v;
+    localNodes[id+':'+k]=v
+  }
+  storeSetup()
+ }
+ m.j=j;m.map=1;m.z=1;
+ move(720,v=>m.z=1-v,()=>{inspect=null;if(apply)playFlow(i);else render()})
+}
+function netAction(code){
+ let i=groupOf();
+ if(code==='repeat'){playFlow(i);return}
+ let m=stay(i);m.map=1;m.z=0;inspect=null;netMessage='';
+ if(code==='add'){menu=false;make=make?null:{from:-1}}
+ if(code==='list'){make=null;menu=!menu}
+ render()
+}
+function clearView(){
+ ++journey;manual=null;inspect=null;make=null;menu=false;drag=null;
+ closeLink(false);$('film').onpointermove=null
+}
+function groupFrame(i,t,f=1){
+ let [x,y]=frames[i];
+ let view=miniature(i,t);
+ if(i===0&&t<127)view=fade(view,step(t,121,125));
+ let body=rect(0,0,462,246,17,panel,edge,1.5,'class="outline"')+
+ txt(19,38,'Группа 0'+(i+1),23,ink,640)+txt(159,38,'/  '+groupTitles[i],19,sub)+path('M419 36l15-15m-14 0h14v14',muted,2)+pos(7,58,view);
+ return hot(pos(x+231,y+123,pos(-231,-123,body),.8+.2*f,f),'group',i,'Войти в группу 0'+(i+1))
+}
+function overview(t,count=4,last=1,intro=false){
+ let pic=intro?title('Рабочее место инструктора',''):
+ breadcrumb(['Инструктор'],['','1 ГРУППА','2 ГРУППЫ','3 ГРУППЫ','4 ГРУППЫ'][count]+'  /  '+[0,5,9,13,16][count]+' КЛИЕНТОВ');
+ for(let i=0;i<count;i++){
+ let endX=i%2?776:504,endY=i>1?503:224,fy=i>1?431:312;
+ let d='M640 '+fy+' Q640 '+endY+' '+endX+' '+endY;
+ pic+=fade(dash(d)+circ(endX,endY,5,edge),i===count-1?last:1)
+ }
+ for(let i=0;i<count;i++)pic+=groupFrame(i,t,i===count-1?last:1);
+ let k=intro?step(t,119,122):1,s=lerp(2.03,1.05,k),cy=lerp(374,362,k);
+ pic+=teacher(640,cy,s)+mid(640,cy+s*67+35,'Инструктор',intro?27:23,ink,630,'style="paint-order:stroke;stroke:var(--canvas);stroke-width:7;stroke-linejoin:round"');
+ if(intro){
+ let bar=rect(-209,-25,418,56,14,panel,edge,1.5)+path('M-180-10l20 18-11 0-4 9Z',blue,2,blue)+
+ path('M-136 2h30m-15-15v30m-5-23 5-6 5 6m-10 15 5 6 5-6M-84-5-66 10',sub,2.2)+circ(-85,-6,4,bg,sub,2)+circ(-64,11,4,bg,sub,2)+
+ rect(-37,-17,238,40,9,'var(--select)',teal,1.2)+mid(82,10,t<121?'＋ Создать группу':'Открыть группу 01',20,teal,620);
+ pic+=hot(pos(640+277*step(t,119,122),131,bar,1,step(t,111,114)),'act',t<121?'create':'open',t<121?'Создать группу':'Открыть группу 01');
+ if(t>116&&t<121)pic+=cursor(873-140*step(t,116,119.1)+277*step(t,119,122),224-83*step(t,116,119.1));
+ pic+=caption(t<119?'Здесь инструктор собирает сеть и управляет связью':'Группа 01 объединяет пять клиентов')
+ }else pic+=txt(52,688,'Инструктор управляет четырьмя группами одновременно',23,ink,560)+hot(rect(953,653,282,45,11,panel,edge,1.3,'class="outline"')+mid(1094,682,'▷  Показать погружение',19,teal,610),'act','tour','Показать погружение');
+ return pic
+}
+
+function zoomMap(pic,i,f){
+ let [x,y]=frames[i],s=lerp(.36,1,f);
+ return pos(lerp(x+231,640,f),lerp(y+123,360,f),pos(-640,-360,pic),s,f)
+}
+const focusNodes=[0,0,2,2];
+const settings={
+ key:{title:'Скорость ключа',steps:[40,50,60,70,80,90,100],unit:'зн/мин',start:2,end:2},
+ rate:{title:'Скорость ДКМ',steps:[40,50,60,70,80,90,100],unit:'зн/мин',start:2,end:5},
+ freq:{title:'Частота приёма',steps:['3,5','7,1'],unit:'МГц',start:0,end:1},
+ tone:{title:'Тон приёма',steps:[400,450,500,550,600,650,700,750,800],unit:'Гц',start:1,end:6}
+};
+const configKey=(i,j)=>i===0&&j===0?'key':source(i,j)?'rate':i===2?'freq':'tone';
+
+function currentValue(i,j,u){
+ const conf=settings[configKey(i,j)],id=i+'-'+j;
+ if(inspect&&inspect.j===j&&inspect.i===i&&inspect.kind===configKey(i,j))return inspect.value;
+ if(configKey(i,j)==='freq')return endpoint(i,j);
+ if(id in localNodes)return localNodes[id];
+ if(focusNodes[i]!==j)return conf.end;
+ return Math.round(lerp(conf.start,conf.end,step(u,8.35,11.9)))
+}
+function readParam(i,j,u){
+ let conf=settings[configKey(i,j)];
+ return conf.steps[currentValue(i,j,u)]+' '+conf.unit
+}
+function tuningPlot(kind,idx,w,h,t){
+ let conf=settings[kind],value=conf.steps[idx],valid=kind!=='freq'||idx===1;
+ let out=rect(0,0,w,h,9,bg,line,1.3)+rep(15,j=>path('M'+(j+1)*w/16+' 3V'+(h-3),line,1))+rep(4,j=>path('M3 '+(j+1)*h/5+'H'+(w-3),line,1));
+ if(!valid)return out+path('M15 '+h*.62+'h'+(w-30),noise,2.4);
+ if(kind==='tone'){
+  let d='';
+  for(let k=0;k<=810;k++){
+   let x=k/810;
+   let y=h*(.5-(keyOn(x*15-1)?.29:0)*Math.sin(x*value*.39-t*4));
+   d+=(k?'L':'M')+(12+x*(w-24)).toFixed(1)+' '+y.toFixed(1)
+  }
+  out+=path(d,teal,2.1)
+ }else if(kind==='rate'||kind==='key'){
+  let span=(w-32)*40/value;
+  out+=wave(16,7,span,h-14,0,0,1,3)+path('M'+(16+span)+' '+(7+.71*(h-14))+'H'+(w-16),teal,2.7)
+ }else out+=wave(12,6,w-24,h-12,0,0,1,2.8);
+ return out
+}
+function repeatGroup(x,y){
+ return hot(rect(x,y,228,45,11,panel,edge,1.4,'class="outline"')+pos(x+26,y+22,path('M-8-2a9 9 0 1 1 2 9M-8-10v9h9',teal,2.1))+mid(x+128,y+29,'Повторить сигнал',19,ink,560),'net','repeat','Повторить сигнал')
+}
+function netClock(i,u){
+ if(manual?.pulse)return manual.pulse.dt;
+ if(i===3)return u<13?u%6.55:u-13;
+ return u>=15.3?u-15.3:u%3.25
+}
+function channelGroup(i,u,t,sel,f){
+ const relay=i===3,dt=netClock(i,u),stage2=dt>=3.29,blocked=relay&&routeInfo(i,0,1,t).off;
+ const demo=!manual&&i===2&&!profiles['2:1:3'],makeLink=demo&&u>3&&u<9.3;
+ let p=groupHead(i),direct=manual?.pulse?.pair;
+ for(const [a,b] of baseRoutes[i]){
+  let route=linkPath(i,a,b,false),travel=(dt-(relay&&a===1?3.29:0))*454;
+  if((blocked&&a===1)||(manual?.pulse?.pair&&!sameRoute(manual.pulse.pair,a,b)))travel=0;
+  let x=relay?409+a*462:640,y=relay?299:i===2?(a===0?194:410):[0,161,308,528][b];
+  if(demo&&a===1&&u<7.7){
+   if(u>5.7)p+=path(route,teal,3,'none','pathLength="1000" stroke-dasharray="'+step(u,5.7,7.7)*1000+' 1100"');
+   continue
+  }
+  p+=wire(i,a,b,route,x,y,travel,t,{font:relay?15:18,small:relay,showState:true,below:i===1&&b===3});
+  if(relay&&!direct)p+=mid(x,382,a===0?'1. Приём':'2. Передача',18,(a===0?!stage2:stage2&&!blocked)?teal:muted,610)
+ }
+ p+=extraLinks(i,t,u);
+ layouts[i].forEach((_,j)=>{
+   let [x,y,w,h]=nodeBox(i,j),tx=source(i,j),selected=sel===j&&f>0,kind=configKey(i,j);
+   let ch=arrived(i,j,t),lost=ch.off,receive=routes[i].some(pair=>pair[1]===j);
+   let label=readParam(i,j,u),value=bands[endpoint(i,j,t)];
+   let role=tx?'↑ Передача':'↓ Приём',active=tx?dt<2.8:dt>2.1;
+   if(relay){
+     if(j===0){role=stage2?'Передано':'↑ Передача';active=!stage2}
+     if(j===1){role=stage2?'↑ Передача':dt>=3.13?'Принято':'↓ Приём';active=stage2||dt>2.1}
+     if(j===2){role=stage2?'↓ Приём':'Ожидание';active=dt>5.45}
+   }
+   if(direct){active=j===direct[0]?dt<2.4:j===direct[1]&&dt>2.1;if(j===direct[0]){role='↑ Передача';lost=false}if(j===direct[1]){role='↓ Приём';receive=true}}
+   if(demo&&j===3&&u<7.7){receive=false;role='Ожидание';active=false}
+   if(receive&&lost){role='Нет сигнала';active=false}
+   let c=lost?noise:role.startsWith('↑')?blue:teal,half=w/2,hh=h/2;
+   let lit=selected||(makeLink&&((u>5&&j===1)||(u>7.5&&j===3)))||active;
+   let n=rect(-half,-hh,w,h,14,panel)+path('M'+(-half)+' '+(-hh+48)+'v-34q0-14 14-14h'+(w-28)+'q14 0 14 14v34Z','none',0,head)+
+   ant(-half+30,-hh+24,.72,c)+txt(-half+55,-hh+32,'Клиент '+pad(j+1),22,ink,610)+pos(half-32,-hh+24,path('M-8 8 8-8M-6-8H8V6',sub,2.2))+
+   txt(-half+17,-hh+81,role,relay?17:19,c,560)+txt(half-17,-hh+81,value,relay?17:19,ink,560,'end');
+   if(receive&&damaged(ch)&&!relay){
+    n+=wave(-half+19,-hh+94,w-38,30,ch.n,ch.k,1,2.1,'',0,ch)
+   }else if(relay){
+    n+=mid(0,30,j===1?'Приём и передача':j===0?'Отправитель':'Получатель',17,sub,520);
+   }else{
+    n+=txt(-half+18,47,tx?'ДКМ':kind==='tone'?'Тон приёма':'Передатчик',19,sub)+txt(half-18,47,kind==='freq'?bands[endpoint(i,j-2,t)]:label,19,selected?teal:sub,580,'end');
+   }
+   if(relay)n+=wave(-half+20,45,w-40,32,ch.n,ch.k,clamp((dt-(direct?j===direct[1]?2.1:j===direct[0]?0:9:[0,2.1,5.45][j]))*1.15),2.3,'',0,ch);
+   n+=rect(-half,-hh,w,h,14,'transparent',lit?teal:edge,lit?2.45:1.55,'class="nodeface"');
+   p+=hot(pos(x,y,n),'node',j,'Открыть рабочее место клиента '+pad(j+1))
+ });
+ if(!manual&&i!==2&&u>2.6&&u<4.8){
+   let [x,y,w,h]=nodeBox(i,sel);
+   p+=cursor(x+w/2-85+52*step(u,2.6,4),y+53-(h/2+27)*step(u,2.6,4),.84)
+ }
+ let c=i===1?'Клиент 01 передаёт «АА» одновременно трём получателям':i===2?'Стрелка открывает параметры радиоканала':blocked?'Клиент 02 не получил сообщение':stage2?'Клиент 02 принял «АА» и передаёт сообщение клиенту 03':'Клиент 02 принимает сообщение от клиента 01';
+ if(i===1&&!direct){let heard=routes[1].filter(([a,b])=>a===0&&!routeInfo(i,a,b,t).off).length;if(heard<3)c='Передача от клиента 01   /   Доступно получателей — '+heard+' из 3'}
+ if(direct)c=client(direct[0])+' → '+client(direct[1])+'   /   '+channelLabel(routeInfo(i,...direct,t));
+ if(makeLink){
+   let x=lerp(1122,270,step(u,3.8,5.32)),y=lerp(44,462,step(u,3.8,5.32));
+   x=lerp(x,1018,step(u,5.7,7.7));y+=7*step(u,5.7,7.7);
+   p+=cursor(x,y,.95);
+   c=u<5.4?'Создаём связь между двумя клиентами':'Выбираем передатчик 02 и получателя 04'
+ }
+ if(relay&&!direct){
+   let a=stage2&&!blocked?1:0;
+   p+=pos(640,495,[-1,1].map((r,k)=>pos(r*127,0,rect(-116,-22,232,44,12,k===a?'var(--select)':panel,k===a?teal:line,1.4)+mid(0,7,k?'02 → 03   Передача':'01 → 02   Приём',18,k===a?teal:muted,590))).join(''))
+ }
+ p+=txt(59,663,c,21.5,ink,540)+repeatGroup(995,632);
+ return p+editBar(i,sel)
+}
+function mapFocus(i,p,content,overviewPic,t=time){
+ if(p<=0)return overviewPic;
+ if(p>=1)return content;
+ const [x,y]=frames[i],scale=lerp(1,2.77,p*p),pan=1-(1-p)*(1-p);
+ const cx=lerp(x+231,640,pan),cy=lerp(y+123,360,pan);
+ const fadeOut=step(p,.82,.983),level=step(p,.31,.951);
+ let back=pos(cx,cy,pos(-x-231,-y-123,overviewPic),scale,1-step(p,.62,.92));
+ let w=462*scale,h=246*scale,left=cx-w/2,up=cy-h/2;
+ let front=rect(left,up,w,h,17,panel,edge,1.5);
+ front+=fade(txt(left+19*scale,up+38*scale,'Группа '+pad(i+1),23*scale,ink,640)+
+ txt(left+159*scale,up+38*scale,'/  '+groupTitles[i],19*scale,sub,520)+pos(left+419*scale,up+36*scale,path('M0 0l15-15m-14 0h14v14',muted,2),scale),1-step(p,.56,.82));
+ const boxes=layouts[i].map(([mx,my],j)=>{
+   let [xx,yy,fw,fh]=nodeBox(i,j);
+   const sx=scale/2.77;
+   return [cx+lerp((mx-224)*scale,(xx-640)*sx,level),cy+lerp((my-65)*scale,(yy-360)*sx,level),lerp(78*scale,fw*sx,level),lerp(34*scale,fh*sx,level)]
+ });
+ for(let [a,b] of routes[i]){
+   let [x1,y1,w1]=boxes[a],[x2,y2,w2]=boxes[b],dir=x1<x2?1:-1;
+   let from=x1+dir*w1/2,to=x2-dir*(w2/2+4),k=(to-from)*.42;
+   let d='M'+from+' '+y1+'C'+(from+k)+' '+y1+' '+(to-k)+' '+y2+' '+to+' '+y2;
+   let v=i===3?((t%6.6)-a*3.3)*466:((t*(.26+i*.04))%1*1500+a*370)%1500;
+   front+=linePulse(d,v,routeInfo(i,a,b,t),{w:2+p,thick:5+p*3,space:36})
+ }
+ boxes.forEach(([xx,yy,ww,hh],j)=>{
+   let tx=source(i,j),dx=lerp(-19*scale,-ww/2+30,level),dy=lerp(0,-hh/2+24,level),labelAt=lerp(9*scale,-ww/2+56,level);
+   let body=rect(-ww/2,-hh/2,ww,hh,8+6*level,level>.55?panel:head,tx?teal:edge,1.5);
+   if(hh>52)body+=fade(rect(-ww/2+1,-hh/2+1,ww-2,46,12,head),step(hh,52,80));
+   body+=ant(dx,dy,lerp(.54*scale,.76,level),tx?teal:blue);
+   body+=level<.55?mono(labelAt,dy+6*scale,pad(j+1),18*scale,ink,'middle'):txt(labelAt,dy+8,client(j),22,ink,610);
+   if(level>.55)body+=fade(txt(-ww/2+17,hh/2-22,tx?'↑ Передача':'↓ Приём',18,tx?blue:teal,550)+txt(ww/2-17,hh/2-22,bands[endpoint(i,j,t)],18,sub,550,'end'),step(level,.56,.76)*(1-step(p,.78,.85)));
+   front+=pos(xx,yy,body)
+ });
+ return back+fade(front,1-fadeOut)+fade(content,fadeOut)
+}
+function workplace(i,j,u,t,z){
+ const [x,y,w,h]=nodeBox(i,j),shift=step(z,.02,.56),unfold=step(z,.4,1);
+ let cx=lerp(x,640,shift),cy=lerp(y,383,shift),sw=lerp(w*(1+.68*shift),1104,unfold),sh=lerp(h*(1+.68*shift),564,unfold);
+ let current=inspect?.kind??configKey(i,j),cfg=settings[current],v=inspect?.value??currentValue(i,j,u);
+ let idx=current==='freq'?v:(inspect?.values?.freq??endpoint(i,j,t));
+ let active=current==='rate'?1:current==='key'?0:2,tx=source(i,j),q=arrived(i,j,t);
+ let sourceBand=routes[i].find(p=>p[1]===j);
+ if(current==='freq')q=sourceBand?{...getLink(i,...sourceBand).bands[v],off:endpoint(i,sourceBand[0],t)!==v}:blankBand();
+ const name=client(j),headerH=lerp(78,66,unfold);
+ let shell=rect(-sw/2,-sh/2,sw,sh,17,panel)+
+ path('M'+(-sw/2)+' '+(-sh/2+headerH)+'v'+(16-headerH)+'q0-16 16-16h'+(sw-32)+'q16 0 16 16v'+(headerH-16)+'Z','none',0,head)+
+ rect(-sw/2,-sh/2,sw,sh,17,'none',lerp(0,1,z)<.69?teal:edge,2)+ant(-sw/2+36,-sh/2+headerH/2,.92,tx?blue:teal)+txt(-sw/2+66,-sh/2+headerH/2+9,name,27,ink,630);
+ shell+=pos(0,29,deviceRow(t,1,true),1.25,1-step(unfold,.12,.25));
+ let p=mono(338,40,'РАБОЧЕЕ МЕСТО',17,muted)+
+ hot(rect(897,12,181,43,9,panel,edge,1.3,'class="outline"')+mid(987,40,'← К группе',20,sub,590),'work','back','К группе')+
+ path('M28 311H1076',line,1.7);
+ const items=[pos(0,0,keyUnit(keyOn((u*5)%16)),.69),pos(0,0,dkm(2,keyOn(u*6%16),false,current==='rate'?-112+v*37:-45),.615),pos(0,0,rf(idx),.736)];
+ ['Ключ','ДКМ','Аппаратура'].forEach((label,k)=>{
+   const body=rect(-165,-87,330,204,13,k===active?'var(--select)':'transparent',k===active?teal:line,1.6,'class="outline"')+items[k]+mid(0,96,label,21,k===active?teal:sub,600);
+   p+=hot(pos(196+356*k,172,body),'work',['key','rate','freq'][k],label)
+ });
+ const vals=cfg.steps,sel=vals[v],fraction=v/(vals.length-1);
+ p+=txt(39,354,cfg.title,24,ink,650)+txt(484,354,sel+' '+cfg.unit,23,teal,620,'end');
+ p+=path('M107 405H419',edge,6)+path('M107 405H'+(107+312*fraction),teal,6);
+ vals.forEach((value,k)=>{
+   let pitch=312/(vals.length-1),x=107+k*pitch,lo=Math.max(91,x-pitch/2),hi=Math.min(436,x+pitch/2);
+   p+=hot(circ(x,405,k===v?10:4,k<=v?teal:edge)+rect(lo,383,hi-lo,44,2,'transparent'),'tune','set'+k,value+' '+cfg.unit)
+ });
+ p+=mono(107,443,vals[0],16,muted,'middle')+mono(419,443,vals.at(-1),16,muted,'middle');
+ [0,1].forEach(k=>{let a=60+403*k;
+   p+=hot(rect(a-22,383,44,44,9,head,edge,1.4,'class="outline"')+mid(a,413,k?'+':'−',27,ink,520),'tune',k?'inc':'dec',k?'Увеличить':'Уменьшить')
+ });
+ p+=txt(539,354,current==='rate'?'Длительность передачи':current==='key'?'Нажатия ключа':current==='freq'?'Радиоканал':'Тон приёма',21,sub,560)+
+ txt(1067,354,channelLabel(q),17,damaged(q)?noise:teal,560,'end')+
+ pos(539,371,damaged(q)?rect(0,0,529,80,10,bg,line)+wave(11,4,507,72,q.n,q.k,1,2.1,'',0,q):tuningPlot(current,v,529,80,t));
+ const btn=(x,w,label,action,main=false)=>hot(rect(x,481,w,51,10,main?'var(--royal)':head,main?blue:edge,1.3,'class="outline"')+mid(x+w/2,514,label,19.5,main?'#fff':sub,590),'work',action,label);
+ p+=btn(37,199,'▷  Прослушать','listen')+btn(850,216,'Применить','save',true);
+ if(i===0)p+=btn(253,180,'Помехи поста','receiver');
+ if(i!==0&&(!tx||i===3&&j===1))p+=btn(253,161,'Тон приёма','tone');
+ let selectedPair=sourceBand||routes[i].find(pair=>pair[0]===j);
+ if(selectedPair)p+=btn(451,220,'Канал '+pad(selectedPair[0]+1)+' → '+pad(selectedPair[1]+1),'wire');
+ if(!manual&&u>7.6&&u<14.3)p+=cursor(107+fraction*312+step(u,12.4,13.8)*(836-fraction*312),413+step(u,12.4,13.8)*93,.8);
+ shell+=pos(0,0,pos(-552,-282,p),sw/1104,step(unfold,.2,.48));
+ return fade(breadcrumb(['Инструктор','Группа '+pad(i+1),name]),step(z,.48,.88))+pos(cx,cy,shell,1,step(z, .393,.408),'id="tuningBox"')
+}
+function expandGroupPage(i,j,u,t,group,z){
+ if(!z)return group;
+ const [x,y]=nodeBox(i,j),shift=step(z,.02,.56);
+ return pos(lerp(x,640,shift),lerp(y,383,shift),pos(-x,-y,group),1+.68*shift,1-step(z,.38,.76))+workplace(i,j,u,t,z)
+}
+function networkView(i,u,t,g,z,j){
+ let content='';
+ if(g>0){
+   const group=z<.78?(i?channelGroup(i,u,t,j,step(u,3.75,4.35)*(1-step(u,17.4,18.55))):splitGroup(t)):'';
+   content=expandGroupPage(i,j,u,t,group,z)
+ }
+ return g===1?content:mapFocus(i,g,content,overview(manual?.origin??t),t)
+}
+function dive(t){
+ if(t>=280)return overview(t);
+ let i=Math.floor((t-200)/20),u=t-200-20*i,j=focusNodes[i];
+ let g=step(u,.45,2.65)*(1-step(u,18.7,20)),z=i===2?0:step(u,4.35,7.35)*(1-step(u,14.1,15.7));
+ return networkView(i,u,t,g,z,j)
+}
+function workAction(action){
+ const i=groupOf(),j=inspect?.j??focusNodes[i],m=stay(i);
+ if(!inspect){
+  const k=configKey(i,j);
+  m.j=j;m.z=1;
+  inspect={i,j,kind:k,value:currentValue(i,j,m.u),values:{}}
+ }
+ const item=inspect,key=item.kind,conf=settings[key];
+ if(action==='back'||action==='save'){leaveWork(action==='save');return}
+ if(action==='receiver'){
+  manual=null;inspect=null;openClient(j);return
+ }
+ if(action==='wire'){
+  const pair=routes[i].find(p=>p[1]===j)||routes[i].find(p=>p[0]===j);
+  if(pair){inspect=null;m.z=0;arrowToEditor(i,...pair,640,390)}
+  return
+ }
+ if(action in settings){
+   item.values[key]=item.value;
+   item.kind=action;
+   item.value=item.values[action]??(action==='freq'?endpoint(i,j):localNodes[bandId(i,j)+':'+action]??settings[action].start)
+ }
+ if(action==='inc'||action==='dec')item.value=clamp(item.value+(action==='inc'?1:-1),0,conf.steps.length-1);
+ if(action.startsWith('set'))item.value=+action.slice(3);
+ if(action==='listen'){
+  sound=true;soundUI();audioReady();
+  let q=arrived(i,j,time);
+  let link=routes[i].find(pair=>pair[1]===j);
+  if(key==='freq'&&link)q={...getLink(i,...link).bands[item.value],off:endpoint(i,link[0])!==item.value};
+  if(context)preview={...q,start:context.currentTime,kind:key,value:conf.steps[item.value]}
+ }
+ render()
+}
+function stageChannel(t){
+ if(channel&&!channel.demo)return;
+ const u=t-240,p=step(u,9,10.6)*(1-step(u,15.2,16.9));
+ if(manual||p===0||profiles['2:1:3']){
+   if(channel?.demo){channel=null;$('linkUI').hidden=true}
+   return
+ }
+ if(!channel){
+  const link=structuredClone(getLink(2,1,3));
+  channel={g:2,a:1,b:3,band:1,tx:1,rx:1,link,isNew:true,demo:true};
+  $('chTitle').textContent='Новая связь   02 → 04';$('chCrumb').textContent='Группа 03';
+  $('linkUI').hidden=false;$('chApply').textContent='Создать связь';$('chRemove').hidden=true;
+  $('chAdvice').textContent='Эскиз настройки канала';$('medium').value=link.medium;$('km').value=link.km;
+  $('txFreq').selectedIndex=1;$('rxFreq').selectedIndex=1;
+  $('chGuide').textContent='У каждой частоты свои условия приёма. Их можно настроить до начала передачи.'
+ }
+ channel.band=u<11.5?0:1;
+ channel.link.bands[0]={s:2,n:60,k:3};channel.link.bands[1]={s:1,n:Math.round(42*step(u,11.8,14.4)),k:2};
+ $('linkUI').style.transform='translateY('+((1-p)*92)+'px) scale('+(.16+.84*p)+','+(.06+.94*p)+')';
+ $('stage').style.setProperty('--underlay',String(1-.87*p));
+ $('linkUI').style.opacity=step(p,0,.4);
+ updateProfile(true)
+}
+function takeChannel(){
+ if(!channel?.demo)return;
+ channel.demo=false;channel.isNew=false;stay(2);$('chAdvice').textContent='';$('chApply').textContent='Применить';
+ $('linkUI').style.transform='none';$('linkUI').style.opacity=1
+}
+$('linkUI').addEventListener('pointerdown',takeChannel,true);
+$('linkUI').addEventListener('focusin',takeChannel,true);
+function doDiagram(e){
+ const b=e.target.closest('[data-node],[data-client],[data-work],[data-wire],[data-group],[data-net],[data-go],[data-tune],[data-act],[data-replay]');
+ if(!b||channel)return;
+ const d=b.dataset;
+ if(d.group!==undefined){flyGroup(+d.group);return}
+ if(d.net!==undefined){netAction(d.net);return}
+ if(d.wire!==undefined){
+  const args=d.wire.split(',').map(Number);
+  if(args[0]<4)stay(args[0]);
+  arrowToEditor(...args);return
+ }
+ if(d.node!==undefined||d.client!==undefined){
+  if(d.client!==undefined&&time>=162&&time<175&&!manual){openClient(+d.client);return}
+  pickClient(groupOf(),+(d.client??d.node),e);return
+ }
+ if(d.go!==undefined){
+  if(+d.go===286&&time>=130&&time<280)flyGroup(groupOf(),true);
+  else go(+d.go,false);
+  return
+ }
+ if(d.replay!==undefined){let cue=+d.replay;go(cue,true);stopAt=cuts[at(cue)+1][0]-.1;return}
+ if(d.tune!==undefined){
+  if(d.tune.startsWith('set')&&e.type==='pointerdown'){
+    $('film').setPointerCapture(e.pointerId);
+    $('film').onpointermove=event=>{
+     if(!inspect||event.pointerId!==e.pointerId)return;
+     const r=$('film').getBoundingClientRect(),steps=settings[inspect.kind].steps;
+     const idx=Math.round(clamp(((event.clientX-r.left)*1280/r.width-195)/312)*(steps.length-1));
+     if(idx!==inspect.value)workAction('set'+idx)
+    };
+    $('film').onlostpointercapture=()=>{$('film').onpointermove=null}
+  }
+  workAction(d.tune);return
+ }
+ if(d.work!==undefined){workAction(d.work);return}
+ if(d.act==='tour'){go(220,true);stopAt=286;return}
+ if('act' in d)go(d.act==='create'?119:130,true)
+}
+function logo(t,tail=false){
+ let p=rep(7,i=>{let h=[9,28,54,34,43,23,9][i];return path('M'+(-72+i*24)+' '+-h+'v'+2*h,teal,12)});
+ return pos(640,307,p+mid(0,148,'Свободный эфир',66,ink,660)+dotdash(-65,211,1.25,teal,tail?4:clamp(Math.floor(t*1.6)+1,0,4)),1,tail?step(t,292.4,295)*(1-step(t,299,300)):.18+.82*step(t,0,2))
+}
+
+function paper(t,task=false){
+ let log=t>=53&&!task;
+ let p=rect(-340,-166,680,360,18,'var(--paper)',edge,1.6)+path('M-340-87H340',line,2);
+ if(task){
+ p+=txt(-292,-115,'Inbox   /   Входящие задания',26,sub,600)+circ(269,-126,19,teal)+mid(269,-119,'1',22,'var(--on)',650)+
+ mono(-292,-24,'ЗАДАНИЕ  01',18,teal)+txt(-292,38,'Установите связь с клиентом 02',31,ink,600)+
+ path('M-292 93h581',line)+ant(-278,142,.76,blue)+txt(-249,149,'Клиент 01',21,sub)
+ }else if(log){
+ p+=txt(-294,-115,'Журнал связи',26,ink,600)+mono(-294,-35,'ВРЕМЯ')+mono(-112,-35,'СОБЫТИЕ')+rep(3,i=>path('M-294 '+(-10+i*67)+'h583',line,1.5))+
+ fade(mono(-294,32,'10:25:41',20,sub)+txt(-110,33,'Передано АА',23,teal,600)+dotdash(170,25,.89),step(t,53.6,55))
+ }else{
+ let c=step(t,49,50),word=t<50?'Первый':'Учебный'.slice(0,Math.floor(step(t,50,51.25)*7));
+ p+=txt(-294,-115,'Документы',26,ink,600)+fade(rect(-296,-50,125,43,6,blue),t<50?c*.45:0)+
+ txt(-291,-18,word+' сеанс',31,ink,600)+rep(4,j=>rect(-290,32+j*36,j===3?336:557,6,3,line))+
+ cursor(-264+c*85,-12,.8)
+ }
+ return p
+}
+function work(t){
+ let i=at(t),u=t-cuts[i][0],pic='',d=t<28?(t-19.3)/.39:(t-29.1)/.38;
+ let labels=['','Рабочее место клиента','Телеграфный ключ','ДКМ','Выбор аппаратуры',t<53?'Документы':'Журнал связи','Входящее задание'];
+ if(t<18)return pos(640,378,desk(t),1+.035*step(t,16.3,18))+fade(title(labels[1]),step(t,10,12));
+ pic+=title(labels[i]);
+ if(i===2||i===3){
+ let n=pulseUnits.filter(([a])=>d>=a).length,l=clamp(Math.ceil(d/8),0,2);
+ pic+=pos(640,i===2?392:367,i===2?keyUnit(keyOn(d)):dkm(l,d>=0&&d<13&&d%8<1.6),(i===2?2.02:1.65)*lerp(.8,1,step(u,0,1.2)))+
+ pos(640,148,rect(-213,-39,426,78,15,panel,edge,1.4)+[0,1].map(j=>mid(-171+j*210,11,'А',30,n>2*j?ink:muted,650)+pos(-130+j*210,0,fade(circ(0,0,5,teal),n>=1+j*2?1:.2)+fade(path('M24 0H82',teal,10),n>=2+j*2?1:.2))).join(''))+
+ path('M405 580H875',line,1.3)+wave(408,545,464,48,0,0,clamp((d+1)/15),3);
+ pic+=caption(i===2?'Две буквы «А» — две пары коротких и длинных нажатий':'ДКМ передаёт набранные буквы тем же ритмом')
+ }else if(i===4){
+ let q=step(u,1.45,2.7)*(1-step(u,6,7.3));
+ let radio=b=>pos(0,346,rf(b),1.69)+mid(0,562,'Блок '+(b?'Б':'А'),27,ink,620);
+ pic+=pos(640-q*600,0,radio(0),1,1-q)+pos(640+(1-q)*600,0,radio(1),1,q);
+ for(let j of [-1,1])pic+=hot(pos(640+j*393,371,circ(0,2,35,panel,edge,1.5,'class="outline"')+path('M'+(-j*6)+'-11l'+(j*13)+' 13 '+(-j*13)+' 13',blue,3)),'go',j===1?41:45,'Выбрать блок '+(j===1?'Б':'А'));
+ pic+=caption('Оператор может сменить комплект аппаратуры')
+ }else if(i===5)pic+=pos(640,350,paper(t),1.19)+caption(t<53?'Оператор меняет название сеанса':'В журнале появляется запись о передаче');
+ else {
+ let f=step(t,59,61)*(1-step(t,67.9,69.9));
+ pic+=pos(640,385,desk(15,true),.93,1-.87*f)+pos(640,350,paper(t,true),.79+.41*f,f);
+ }
+ return pic
+}
+function scene(t){
+ if(t<10)return fade(logo(t),1-step(t,7,10))+pos(640,378,desk(t),1,step(t,7,10));
+ if(t<70)return work(t);
+ if(t<102)return pair(t);
+ if(t<110)return relay(t);
+ if(t<119){let f=step(t,110,112.3);return (f<1?pos(-1280*f,0,relay(109.98)):'')+pos(1280*(1-f),0,overview(t,0,1,true))}
+ if(t<130){let f=step(t,127,130);return mapFocus(0,f,splitGroup(130),overview(t,1,step(t,119,121),true))}
+ if(t<162)return splitGroup(t);
+ if(t<175)return fade(splitGroup(161.95),1-step(t,162,162.8))+fade(compare(t),step(t,162,162.8));
+ if(t<218.4)return details(t);
+ if(t<220)return mapFocus(0,1-step(t,218.4,220),splitGroup(t),overview(t),t);
+ if(t<292)return dive(t);
+ let f=step(t,292,295);
+ return pos(640,360,pos(-640,-360,overview(t)),1-.84*f,1-f)+logo(t,true)
+}
+// Chapter indexes use a representative frame. Each episode button plays from its exact cut.
+const posters=[4,15,107.25,124.9,154.1,196.1,229.9,286.1];
+function thumb(c){
+ let b='';
+ if(c===0)b=pos(90,58,rep(7,i=>{let h=[5,14,30,19,24,12,5][i];return path('M'+(-42+i*14)+' '+-h+'v'+2*h,teal,7)}));
+ if(c===1)b=pos(90,58,desk(15,true),.164).replace(/class="hot"[^>]+/g,'');
+ if(c===2)b=path('M39 78 90 44 142 78',blue,3)+station(90,30,.215,1,{host:true})+station(35,86,.18,1,{id:3})+station(145,86,.18,1,{id:2})+dotdash(65,84,.43);
+ if(c===3)b=teacher(90,58,.73);
+ if(c===4)b=pos(3,19,miniature(0,3),.39);
+ if(c===5)b=rect(19,18,142,78,9,panel,edge,2)+wave(29,25,120,31,0,0,1,3)+wave(29,61,120,29,60,3,1,2.4);
+ if(c===6)b=pos(90,58,dkm(2,true,true),.37);
+ if(c===7)b=rep(4,j=>{let x=(j%2)*104+6,y=(j>1?68:9);return rect(x,y,64,39,5,panel,edge,1.5)+pos(x+2,y+7,miniature(j,1),.134)})+teacher(90,58,.27);
+ return '<span class="thumb" aria-hidden="true"><svg viewBox="0 0 180 116">'+b+'</svg></span>'
+}
+$('scenes').innerHTML=chapters.map((name,i)=>'<button class="chapter" title="Открыть ключевой кадр" data-scene="'+i+'">'+thumb(i)+'<span class="info"><strong>'+name+'</strong><small>'+tm(first[i])+' – '+tm(first[i+1])+'</small></span></button>').join('');
+$('marks').innerHTML=first.slice(1,-1).map(t=>'<i style="left:'+t/3+'%"></i>').join('');
+function render(){
+ let idx=at(time),c=cuts[idx][1];
+ if(c!==chapter){
+ chapter=c;
+ document.querySelectorAll('.chapter').forEach((el,i)=>el.setAttribute('aria-current',i===c));
+ $('chapterName').innerHTML=chapters[c]+' <span>'+pad(c+1)+' / 08</span>';
+ $('shots').innerHTML=cuts.map(([t,j,label],k)=>j===c?'<button class="shot" data-shot="'+k+'" title="Воспроизвести эпизод"><time>'+tm(t)+'</time>'+label+'</button>':'').join('')
+ }
+ if(shot!==idx){
+ shot=idx;
+ document.querySelectorAll('.shot').forEach(el=>el.setAttribute('aria-current',+el.dataset.shot===idx));
+ $('prev').disabled=idx===0;$('next').disabled=idx===cuts.length-1;
+ }
+ $('clock').textContent=tm(time);$('progress').style.width=time/3+'%';$('seek').value=time;
+ $('seek').setAttribute('aria-valuetext',tm(time)+' · '+cuts[idx][2]);
+ $('paperGrid').setAttribute('opacity',time>292?.72*(1-step(time,292,295)):time<10?.72*step(time,6,10):.72);
+ $('paperGrid').setAttribute('transform','translate('+(-24*step(time,110,112.3))+',0)');
+ stageChannel(time);
+ if(!editing&&(time<175||time>=220||manual)){$('panel').hidden=true;activePanel=false}
+ $('drawing').innerHTML=manual?networkView(manual.i,manual.u,manual.t??time,manual.map,manual.z,manual.j):editing?details(time):scene(time);
+ $('film').classList.toggle('connecting',!!make);
+ $('film').setAttribute('aria-label',chapters[c]+'. '+cuts[idx][2]);
+ $('loop').setAttribute('aria-pressed',loop);
+ $('film').style.pointerEvents=activePanel||channel?'none':'auto'
+}
+function resize(){
+ $('stage').style.transform='scale('+$('frame').getBoundingClientRect().width/1280+')'
+}
+new ResizeObserver(resize).observe($('frame'));
+let context,master,tone,toneGain,hissGain,humGain,preview=null,voice=null,prevSpeak=-1,lastTone=0;
+function audioReady(){
+ if(!window.AudioContext)return;
+ if(!context){
+ context=new AudioContext();master=context.createGain();master.gain.value=.5;master.connect(context.destination);
+ function source(f){
+ let a=context.createOscillator(),g=context.createGain();g.gain.value=0;a.frequency.value=f;a.connect(g);g.connect(master);a.start();return [a,g]
+ }
+ [tone,toneGain]=source(640);
+ let hum;[hum,humGain]=source(98);
+ let buf=context.createBuffer(1,context.sampleRate*2,context.sampleRate),bufData=buf.getChannelData(0);
+ for(let i=0;i<bufData.length;i++)bufData[i]=Math.random()*2-1;
+ const hiss=context.createBufferSource(),bp=context.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1050;bp.Q.value=.55;
+ hiss.buffer=buf;hiss.loop=true;hissGain=context.createGain();hissGain.gain.value=0;hiss.connect(bp);bp.connect(hissGain);hissGain.connect(master);hiss.start()
+ }
+ if(context.state==='suspended')context.resume()
+}
+function soundUI(){
+ $('sound').innerHTML=ico(sound?'sound':'mute');$('sound').title=(sound?'Выключить':'Включить')+' звук (M)';$('sound').setAttribute('aria-label',$('sound').title);$('sound').setAttribute('aria-pressed',sound)
+}
+function silence(){
+ preview=null;
+ if(context){for(let g of [toneGain,hissGain,humGain])g.gain.setTargetAtTime(0,context.currentTime,.009)}
+ if(voice&&window.speechSynthesis){speechSynthesis.cancel();voice=null}
+ prevSpeak=-1;lastTone=0;
+}
+function speak(q){
+ if(!window.speechSynthesis||q===prevSpeak)return;
+ prevSpeak=q;let voices=speechSynthesis.getVoices().filter(v=>v.localService&&v.lang.toLowerCase().startsWith('ru'));
+ if(!voices.length)return;
+ voice=new SpeechSynthesisUtterance(q?'Слышу хорошо':'Как слышно?');voice.lang='ru-RU';voice.voice=voices[q%voices.length];voice.volume=.45;voice.rate=Math.min(speed,1.6);speechSynthesis.speak(voice)
+}
+function clickKey(){
+ let a=context.createOscillator(),g=context.createGain(),now=context.currentTime;
+ a.type='triangle';a.frequency.setValueAtTime(380,now);a.frequency.exponentialRampToValueAtTime(75,now+.017);
+ g.gain.setValueAtTime(.32,now);g.gain.exponentialRampToValueAtTime(.001,now+.033);a.connect(g);g.connect(master);a.start();a.stop(now+.035)
+}
+function audioTick(){
+ if(!sound||!context||(!playing&&!preview&&!manual?.pulse?.live))return;
+ let t=time,unitTime=-1,n=0,k=0,f=640;
+ if(preview){
+ let dt=context.currentTime-preview.start;
+ if(dt>3.15){silence();return}
+ unitTime=(dt-.12)/.2;({n,k}=preview);
+ if(preview.kind==='rate'||preview.kind==='key')unitTime=(dt-.12)*preview.value/8;
+ if(preview.kind==='tone')f=preview.value;
+
+ }else if(manual?.pulse?.live){let dt=manual.pulse.dt;if(manual.i===3&&!manual.pulse.pair)dt%=3.29;unitTime=(dt-.12)/.185}
+ else if(t>=18&&t<28)unitTime=(t-19.3)/.39;
+ else if(t>=28&&t<37)unitTime=(t-29.1)/.38;
+ else if(t>=59.1&&t<59.38){unitTime=.5;f=t<59.22?660:880}
+ else if(t>=86&&t<94)unitTime=(((t-86)%4)-.22)*480/41;
+ else if(t>=94&&t<102){if((t-94)%4<1.6&&!routeInfo(4,+(t>=98),+(t<98),t).off)speak(+(t>=98))}
+ else if(t>=104.7&&t<110)unitTime=(t-104.7)*480/36;
+ else if(t>=141.35&&t<151)unitTime=(t-141.35)*310/31;
+ else if(t>=151.35&&t<162)unitTime=(t-151.35)*300/31;
+ else if(t>=162&&t<169){unitTime=((t-162)%3.5-.22)/.23;({n,k}=reception(t<165.5?3:4,t))}
+ else if(t>=193&&t<202){unitTime=((t-193)%3-.12)/.193;({n,k}=state(4,t))}
+ else if(t>=211.2&&t<217){unitTime=(t-211.2)/.165;({n,k}=state(4,t))}
+ else if(t>=220&&t<280){
+ let g=Math.floor((t-200)/20),u=t-200-20*g,j=focusNodes[g],key=configKey(g,j),value=settings[key].steps[currentValue(g,j,u)];
+ if(u>=6.8&&u<14||u>=15.7&&u<18.55){
+   unitTime=((u-(u<14?6.8:15.7))%2.6)/(key==='rate'?8/value:.17);
+   if(key==='tone')f=value;
+   if(key==='freq'&&arrived(g,j,t).off)unitTime=-1
+ }
+ }
+ let shape=preview||(t>=162&&t<169?reception(t<165.5?3:4,t):t>=211&&t<217?reception(4,t):null);
+ if(!preview&&manual?.pulse?.live){
+   let i=manual.i,dt=manual.pulse.dt,pair=manual.pulse.pair||(i===3?baseRoutes[3][dt<3.29?0:1]:routes[i][0]);
+   shape=routeInfo(i,...pair,t);
+   if(i===3&&dt>=3.29&&routeInfo(i,0,1,t).off)shape.off=true;
+ }
+ if(!preview&&playing){
+  if(t>=86&&t<94)shape=routeInfo(4,t>=90?1:0,t>=90?0:1,t);
+  if(t>=104.7&&t<110){shape=routeInfo(4,2,0,t);if(t>=108.79&&!shape.off){shape=routeInfo(4,0,1,t);unitTime=(t-108.79)/.072}}
+  if(t>=141.35&&t<151)shape=routeInfo(0,0,1,t);
+  if(t>=151.35&&t<162)shape=routeInfo(0,2,3,t);
+  if(t>=256&&t<259)shape=routeInfo(2,1,3,t)
+ }
+ if(shape)({n,k}=shape);
+ let strength=shape?quality(shape,clamp((unitTime+1)/15)):1;
+ if(shape?.off||shape?.s===3)n=0;
+ let on=keyOn(unitTime);
+ if(on!==lastTone&&t>=18&&t<28&&!preview)clickKey();
+ lastTone=on;
+ tone.frequency.value=f;
+ const now=context.currentTime;
+ toneGain.gain.setTargetAtTime(on?.17*strength:0,now,.006);
+ hissGain.gain.setTargetAtTime(k&1?n*.006:0,now,.022);
+ humGain.gain.setTargetAtTime(k&2?n*.0018*(.75+.25*Math.sin(now*6)):0,now,.015)
+}
+function audition(ref){
+ holdPanel();let i=editing.i;
+ let sample=ref?(i<3?{k:0,n:0}:state(i===4?3:4,time)):editing;
+ silence();sound=true;soundUI();audioReady();
+ if(context)preview={...sample,start:context.currentTime}
+}
+$('listenRef').onclick=()=>audition(true);$('listenTest').onclick=()=>audition(false);
+function toggleSound(){
+ sound=!sound;soundUI();if(sound){audioReady();if(window.speechSynthesis)speechSynthesis.getVoices()}else silence()
+}
+function playingUI(){
+ $('play').innerHTML=ico(playing?'pause':'play',22);
+ $('play').title=playing?'Пауза (пробел)':'Воспроизвести (пробел)';$('play').setAttribute('aria-label',$('play').title)
+}
+function pause(){stopAt=0;playing=false;silence();playingUI()}
+function start(){
+ clearView();if(time>=300)time=0;
+ inspect=null;
+ editing=null;silence();if(sound)audioReady();
+ frameTime=performance.now();playing=true;playingUI();render()
+}
+function go(t,play=playing,keepLoop=false){
+ pause();clearView();time=clamp(t,0,300);editing=null;inspect=null;
+ if(!keepLoop)loop=false;
+ if(play&&time<300)start();else render()
+}
+function animate(now){
+ if(playing&&now-frameTime>=1000/32){
+ let dt=(now-frameTime)*.001*speed;
+ frameTime=now;let end=cuts[shot+1]?.[0]??300;
+ time+=dt;
+ if(loop&&time>=end){time=cuts[shot][0]+(time-end)%(end-cuts[shot][0]);silence()}
+ if(stopAt&&time>=stopAt){time=stopAt;pause()}
+ if(time>=300){time=300;pause()}
+ render()
+ }
+ audioTick();requestAnimationFrame(animate)
+}
+function theme(light){
+ document.documentElement.dataset.theme=light?'light':'dark';
+ $('night').setAttribute('aria-pressed',!light);$('day').setAttribute('aria-pressed',light)
+}
+$('night').onclick=()=>theme(false);$('day').onclick=()=>theme(true);
+$('sound').onclick=toggleSound;
+$('all').onclick=()=>go(0,true);
+$('loop').onclick=()=>{loop=!loop;$('loop').setAttribute('aria-pressed',loop);if(loop&&!playing)go(cuts[shot][0],true,true)};
+$('play').onclick=()=>playing?pause():start();
+$('prev').onclick=()=>go(cuts[Math.max(shot-1,0)][0],true);
+$('next').onclick=()=>go(cuts[Math.min(shot+1,cuts.length-1)][0],true);
+$('speed').onchange=e=>speed=Number(e.target.value);
+$('seek').oninput=e=>go(+e.target.value,playing);
+$('seek').onpointermove=e=>{let r=e.target.getBoundingClientRect(),p=clamp((e.clientX-r.left)/r.width);$('tip').hidden=false;$('tip').textContent=tm(p*300)+' · '+cuts[at(p*300)][2];$('tip').style.left=clamp(p*r.width,115,r.width-115)+'px'};
+$('seek').onpointerleave=()=>$('tip').hidden=true;
+$('scenes').onclick=e=>{let b=e.target.closest('[data-scene]');if(b)go(posters[+b.dataset.scene],false)};
+$('shots').onclick=e=>{let b=e.target.closest('[data-shot]');if(b)go(cuts[+b.dataset.shot][0],true)};
+const diagramAction=doDiagram;
+$('film').onpointerdown=e=>{if(e.button===0)diagramAction(e)};
+$('film').onclick=e=>{if(e.detail===0)diagramAction(e)};
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('player').requestFullscreen();
+document.onfullscreenchange=()=>{$('full').innerHTML=ico(document.fullscreenElement?'shrink':'full');resize()};
+if(!document.fullscreenEnabled)$('full').hidden=true;
+document.onkeydown=e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key==='Escape'&&channel){takeChannel();closeLink();return}
+ if(e.key==='Escape'&&(menu||make)){menu=false;make=null;render();return}
+ if(e.key==='Escape'&&inspect){leaveWork(false);return}
+ if(e.key==='Escape'&&activePanel){$('close').click();return}
+ if(e.target.matches('select,input'))return;
+ if(['Enter',' '].includes(e.key)&&e.target.closest('.hot')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));return}
+ if(e.key===' '){e.preventDefault();$('play').click()}
+ if(e.code==='KeyM')toggleSound();
+ if(e.code==='KeyF')$('full').click();
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(time+(e.key==='ArrowRight'?5:-5))}
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+resize();soundUI();render();requestAnimationFrame(animate);
+</script>
+</body>
+</html>
